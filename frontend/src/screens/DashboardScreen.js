@@ -1,19 +1,252 @@
 // src/screens/DashboardScreen.js
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+} from 'react-native';
 import { COLORS, SPACING, RADIUS, SHADOWS, TYPOGRAPHY } from '../theme/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { MetricCard } from '../components/MetricCard';
-import {
-  IconoCheck,
-  IconoEscudo,
-  IconoReloj,
-  IconoJugador,
-  IconoFlechaDerecha,
-} from '../components/Icons';
+import { DataCard } from '../components/DataCard';
+import { StateView } from '../components/StateView';
+import { Icono, IconoFlechaDerecha } from '../components/Icons';
+import { useDashboard } from '../hooks/useDashboard';
 
-export const DashboardScreen = React.memo(({ usuario, onNavegar, onCerrarSesion }) => {
-  const esAdmin = usuario?.rol === 'administrador' || usuario?.rol === 'superadmin';
+function TarjetaAcceso({ icono, titulo, subtitulo, destacado = false, onPress }) {
+  return (
+    <TouchableOpacity
+      style={[styles.tarjetaAcceso, destacado && styles.tarjetaAccesoDestacada]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={titulo}
+    >
+      <View style={[styles.iconoAccesoCaja, destacado && styles.iconoAccesoCajaDestacada]}>
+        <Icono nombre={icono} size={20} color={COLORS.brandPrimary} />
+      </View>
+
+      <View style={styles.infoAcceso}>
+        <Text style={styles.tituloAcceso} numberOfLines={1}>
+          {titulo}
+        </Text>
+        <Text style={styles.subtituloAcceso} numberOfLines={2}>
+          {subtitulo}
+        </Text>
+      </View>
+
+      <IconoFlechaDerecha size={18} color={COLORS.brandPrimary} />
+    </TouchableOpacity>
+  );
+}
+
+function AdminDashboardContent({ datos, cargando, onNavegar }) {
+  const {
+    temporadaActiva,
+    categoriasActivas,
+    equiposActivos,
+    atletasActivos,
+    atletasSinFicha,
+    personalActivo,
+  } = datos;
+
+  const tieneAlertas = !cargando && (!temporadaActiva || atletasSinFicha > 0);
+  const textoTemporada = temporadaActiva ? temporadaActiva.nombre : 'Sin temporada activa';
+
+  return (
+    <>
+      <Text style={styles.seccionTitulo}>Resumen del Club</Text>
+
+      {/* Cuadrícula 2x2 de métricas reales */}
+      <View style={styles.cuadriculaMetricas}>
+        <View style={styles.filaMetricas}>
+          <MetricCard
+            etiqueta="Atletas activos"
+            valor={cargando ? '—' : atletasActivos}
+            icono="jugador"
+          />
+          <MetricCard
+            etiqueta="Equipos activos"
+            valor={cargando ? '—' : equiposActivos}
+            icono="trofeo"
+          />
+        </View>
+
+        <View style={styles.filaMetricas}>
+          <MetricCard
+            etiqueta="Personal activo"
+            valor={cargando ? '—' : personalActivo}
+            icono="personal"
+          />
+          <MetricCard
+            etiqueta="Sin ficha médica"
+            valor={cargando ? '—' : atletasSinFicha}
+            variante={cargando ? 'default' : atletasSinFicha > 0 ? 'warning' : 'success'}
+            icono="corazon"
+          />
+        </View>
+      </View>
+
+      {/* Alertas Operativas (solo visible si hay pendientes accionables) */}
+      {tieneAlertas && (
+        <View style={styles.bloqueSeccion}>
+          <Text style={styles.seccionTitulo}>Alertas Operativas</Text>
+
+          {!temporadaActiva && (
+            <DataCard
+              titulo="Sin temporada activa"
+              subtitulo="Configura la temporada vigente para habilitar inscripciones y planteles."
+              badgeEstado={{
+                texto: 'Configurar',
+                variante: 'warning',
+                icono: 'alerta',
+              }}
+              onPress={onNavegar ? () => onNavegar('club') : null}
+            />
+          )}
+
+          {atletasSinFicha > 0 && (
+            <DataCard
+              titulo="Fichas médicas pendientes"
+              subtitulo={`${atletasSinFicha} ${
+                atletasSinFicha === 1 ? 'atleta activo no tiene' : 'atletas activos no tienen'
+              } ficha médica registrada.`}
+              badgeEstado={{
+                texto: 'Revisar',
+                variante: 'warning',
+                icono: 'corazon',
+              }}
+              onPress={onNavegar ? () => onNavegar('atletas') : null}
+            />
+          )}
+        </View>
+      )}
+
+      {/* Accesos Operativos del Club */}
+      {Boolean(onNavegar) && (
+        <View style={styles.bloqueSeccion}>
+          <Text style={styles.seccionTitulo}>Gestión del Club</Text>
+
+          <TarjetaAcceso
+            icono="escudo"
+            titulo="Estructura del Club"
+            subtitulo={`${textoTemporada} · ${categoriasActivas} ${
+              categoriasActivas === 1 ? 'categoría' : 'categorías'
+            } · ${equiposActivos} ${equiposActivos === 1 ? 'equipo' : 'equipos'}`}
+            destacado
+            onPress={() => onNavegar('club')}
+          />
+
+          <TarjetaAcceso
+            icono="jugador"
+            titulo="Atletas y Ficha Médica"
+            subtitulo={`${atletasActivos} ${
+              atletasActivos === 1 ? 'atleta activo' : 'atletas activos'
+            } en el club`}
+            onPress={() => onNavegar('atletas')}
+          />
+
+          <TarjetaAcceso
+            icono="personal"
+            titulo="Personal y Accesos"
+            subtitulo={`${personalActivo} ${
+              personalActivo === 1 ? 'miembro activo' : 'miembros activos'
+            } en nómina`}
+            onPress={() => onNavegar('personal')}
+          />
+        </View>
+      )}
+
+      {/* Espacio modular reservado para Fase 5: Finanzas y Cobranzas */}
+      <View style={styles.bloqueSeccion}>
+        <Text style={styles.seccionTitulo}>Finanzas del Club</Text>
+
+        <DataCard
+          titulo="Caja y Tasa BCV"
+          subtitulo="Resumen de ingresos y cuentas por cobrar"
+          badgeEstado={{
+            texto: 'Próximamente',
+            variante: 'neutral',
+            icono: 'caja',
+          }}
+          detalles={[
+            { etiqueta: 'Recaudado del mes', valor: 'Pendiente' },
+            { etiqueta: 'Por cobrar', valor: 'Pendiente' },
+          ]}
+        />
+      </View>
+    </>
+  );
+}
+
+function EntrenadorDashboardContent({ datos, onNavegar }) {
+  const { temporadaActiva } = datos;
+
+  return (
+    <>
+      <Text style={styles.seccionTitulo}>Mi Alcance en Cancha</Text>
+
+      <View style={styles.filaMetricas}>
+        <MetricCard
+          etiqueta="Mis Equipos"
+          valor="—"
+          detalle="Sin asignaciones aún"
+          icono="trofeo"
+        />
+        <MetricCard
+          etiqueta="Mis Atletas"
+          valor="—"
+          detalle="Sin asignaciones aún"
+          icono="jugador"
+        />
+      </View>
+
+      <View style={styles.bloqueSeccion}>
+        <Text style={styles.seccionTitulo}>Mis Planteles Asignados</Text>
+
+        <StateView
+          tipo="empty"
+          compacto
+          icono="trofeo"
+          titulo="Sin planteles asignados"
+          mensaje={
+            temporadaActiva
+              ? `Aún no tienes equipos asignados en ${temporadaActiva.nombre}. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.`
+              : 'Aún no tienes equipos asignados en la temporada vigente. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.'
+          }
+        />
+      </View>
+
+      {Boolean(onNavegar) && (
+        <View style={styles.bloqueSeccion}>
+          <Text style={styles.seccionTitulo}>Acceso Rápido en Cancha</Text>
+
+          <TarjetaAcceso
+            icono="corazon"
+            titulo="Consulta Médica Rápida"
+            subtitulo="Consulta alergias, tipo de sangre y contactos de emergencia"
+            destacado
+            onPress={() => onNavegar('atletas')}
+          />
+        </View>
+      )}
+    </>
+  );
+}
+
+export const DashboardScreen = React.memo(({
+  usuario,
+  esVisible = true,
+  onNavegar,
+  onCerrarSesion,
+}) => {
+  const { esAdmin, datos, cargando, refrescando, sinConexion, refrescar } = useDashboard(
+    usuario,
+    esVisible
+  );
 
   // Fecha en formato legible
   const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
@@ -21,8 +254,31 @@ export const DashboardScreen = React.memo(({ usuario, onNavegar, onCerrarSesion 
   const fechaCapitalizada = fechaHoy.charAt(0).toUpperCase() + fechaHoy.slice(1);
   const nombreCompleto = `${usuario?.nombre || ''} ${usuario?.apellido || ''}`.trim();
 
+  const contextoHero = esAdmin
+    ? {
+        texto: datos.temporadaActiva ? datos.temporadaActiva.nombre : 'Sin temporada activa',
+        variante: datos.temporadaActiva ? 'primary' : 'warning',
+        icono: datos.temporadaActiva ? 'trofeo' : 'alerta',
+      }
+    : {
+        texto: sinConexion ? 'Sin conexión' : 'En línea',
+        variante: sinConexion ? 'warning' : 'success',
+        icono: sinConexion ? 'alerta' : 'check',
+      };
+
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.scrollContenido}>
+    <ScrollView
+      style={styles.pantalla}
+      contentContainerStyle={styles.scrollContenido}
+      refreshControl={
+        <RefreshControl
+          refreshing={refrescando}
+          onRefresh={refrescar}
+          colors={[COLORS.brandPrimary]}
+          tintColor={COLORS.brandPrimary}
+        />
+      }
+    >
       <ScreenHeader
         variante="hero"
         superTitulo={fechaCapitalizada}
@@ -30,158 +286,22 @@ export const DashboardScreen = React.memo(({ usuario, onNavegar, onCerrarSesion 
         subtitulo={`@${usuario?.nombre_usuario || ''}`}
         etiquetaRol={esAdmin ? 'ADMINISTRADOR' : 'ENTRENADOR'}
         nombreAcademia={usuario?.academia_nombre || 'Obelisco FC'}
+        contextoHero={contextoHero}
         onCerrarSesion={onCerrarSesion}
       />
 
       <View style={styles.cuerpo}>
         {esAdmin ? (
-          // ================= VISTA ADMINISTRADOR =================
-          <>
-            <Text style={styles.seccionTitulo}>Resumen Operativo del Club</Text>
-
-            <View style={styles.filaMetricas}>
-              <MetricCard
-                etiqueta="Estado del Club"
-                valor="Al día"
-                detalle="Tenant verificado"
-                variante="success"
-                icono="check"
-              />
-              <MetricCard
-                etiqueta="Seguridad & Acceso"
-                valor="Activa"
-                detalle="Sesión cifrada"
-              />
-            </View>
-
-            {/* Tarjeta de Acceso Rápido a Estructura Deportiva */}
-            {Boolean(onNavegar) && (
-              <TouchableOpacity
-                style={styles.tarjetaAccesoClub}
-                onPress={() => onNavegar('club')}
-                activeOpacity={0.8}
-              >
-                <View style={styles.filaAccesoClub}>
-                  <View style={styles.iconoAccesoClubContenedor}>
-                    <IconoEscudo size={20} color={COLORS.brandPrimary} />
-                  </View>
-                  <View style={styles.infoAccesoClub}>
-                    <Text style={styles.tituloAccesoClub}>Estructura del Club</Text>
-                    <Text style={styles.subtituloAccesoClub}>
-                      Temporadas, Categorías y Equipos
-                    </Text>
-                  </View>
-                  <IconoFlechaDerecha size={18} color={COLORS.brandPrimary} />
-                </View>
-              </TouchableOpacity>
-            )}
-
-            {/* Tarjeta de Acceso Rápido a Atletas y Ficha Médica */}
-            {Boolean(onNavegar) && (
-              <TouchableOpacity
-                style={styles.tarjetaAccesoClub}
-                onPress={() => onNavegar('atletas')}
-                activeOpacity={0.8}
-              >
-                <View style={styles.filaAccesoClub}>
-                  <View style={styles.iconoAccesoClubContenedor}>
-                    <IconoJugador size={20} color={COLORS.brandPrimary} />
-                  </View>
-                  <View style={styles.infoAccesoClub}>
-                    <Text style={styles.tituloAccesoClub}>Atletas y Ficha Médica</Text>
-                    <Text style={styles.subtituloAccesoClub}>
-                      Inscripción, Cédula Opcional y Ficha Satélite
-                    </Text>
-                  </View>
-                  <IconoFlechaDerecha size={18} color={COLORS.brandPrimary} />
-                </View>
-              </TouchableOpacity>
-            )}
-
-            {/* Tarjeta de Identidad y Configuración del Club */}
-            <View style={styles.tarjetaClub}>
-              <View style={styles.cabeceraTarjetaClub}>
-                <View style={styles.iconoClubContenedor}>
-                  <IconoEscudo size={20} color={COLORS.brandPrimary} />
-                </View>
-                <View style={styles.infoClubContenedor}>
-                  <Text style={styles.tituloClub}>
-                    {usuario?.academia_nombre || 'Obelisco FC'}
-                  </Text>
-                  <Text style={styles.subtituloClub}>Sede Barquisimeto • Venezuela</Text>
-                </View>
-              </View>
-
-              <View style={styles.divisor} />
-
-              <View style={styles.filaDetalleClub}>
-                <Text style={styles.etiquetaDetalle}>Zona Horaria:</Text>
-                <View style={styles.valorConIcono}>
-                  <IconoReloj size={16} color={COLORS.textSecondary} />
-                  <Text style={styles.textoDetalle}>America/Caracas (UTC-4)</Text>
-                </View>
-              </View>
-
-              <View style={styles.filaDetalleClub}>
-                <Text style={styles.etiquetaDetalle}>Moneda de Operación:</Text>
-                <Text style={styles.textoDetalle}>USD / VES (Tasa Oficial BCV)</Text>
-              </View>
-
-              <View style={styles.filaDetalleClub}>
-                <Text style={styles.etiquetaDetalle}>Modo de Red:</Text>
-                <Text style={styles.textoDetalle}>Sincronización en tiempo real</Text>
-              </View>
-            </View>
-
-            {/* Aviso Informativo de Arquitectura */}
-            <View style={styles.tarjetaInfo}>
-              <Text style={styles.tituloInfo}>Control de Gestión Deportiva</Text>
-              <Text style={styles.cuerpoInfo}>
-                Utiliza la barra inferior para administrar la nómina del personal, asignar roles técnicos o consultar tu perfil de usuario.
-              </Text>
-            </View>
-          </>
+          <AdminDashboardContent
+            datos={datos}
+            cargando={cargando}
+            onNavegar={onNavegar}
+          />
         ) : (
-          // ================= VISTA ENTRENADOR =================
-          <>
-            <Text style={styles.seccionTitulo}>Operación en Cancha</Text>
-
-            <View style={styles.tarjetaClub}>
-              <View style={styles.cabeceraTarjetaClub}>
-                <View style={styles.iconoClubContenedor}>
-                  <IconoEscudo size={20} color={COLORS.brandPrimary} />
-                </View>
-                <View style={styles.infoClubContenedor}>
-                  <Text style={styles.tituloClub}>Cuerpo Técnico Asignado</Text>
-                  <Text style={styles.subtituloClub}>
-                    {usuario?.academia_nombre || 'Obelisco FC'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.divisor} />
-
-              <View style={styles.filaDetalleClub}>
-                <Text style={styles.etiquetaDetalle}>Estado de Conexión:</Text>
-                <View style={styles.valorConIcono}>
-                  <IconoCheck size={16} color={COLORS.success} />
-                  <Text style={styles.textoDetalle}>En línea (Listo para sincronizar)</Text>
-                </View>
-              </View>
-
-              <View style={styles.filaDetalleClub}>
-                <Text style={styles.etiquetaDetalle}>Modo Asistencia:</Text>
-                <Text style={styles.textoDetalle}>Offline-First habilitado</Text>
-              </View>
-            </View>
-
-            <View style={styles.tarjetaInfo}>
-              <Text style={styles.tituloInfo}>Próxima Etapa: Planteles Deportivos</Text>
-              <Text style={styles.cuerpoInfo}>
-                Tu usuario se encuentra activo para cuando la administración habilite las categorías y equipos de la temporada.
-              </Text>
-            </View>
-          </>
+          <EntrenadorDashboardContent
+            datos={datos}
+            onNavegar={onNavegar}
+          />
         )}
       </View>
     </ScrollView>
@@ -194,23 +314,30 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgCanvas,
   },
   scrollContenido: {
-    paddingBottom: 110, // Espacio para que el Floating Tab Bar no tape el contenido
+    paddingBottom: 110,
   },
   cuerpo: {
     padding: SPACING.base,
     gap: SPACING.base,
   },
+  bloqueSeccion: {
+    gap: SPACING.md,
+  },
   seccionTitulo: {
     ...TYPOGRAPHY.sectionTitle,
     color: COLORS.textPrimary,
-    marginTop: SPACING.xs,
     marginLeft: SPACING.xs,
+  },
+  cuadriculaMetricas: {
+    gap: SPACING.md,
   },
   filaMetricas: {
     flexDirection: 'row',
     gap: SPACING.md,
   },
-  tarjetaClub: {
+  tarjetaAcceso: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: COLORS.bgSurface,
     borderRadius: RADIUS.lg,
     padding: SPACING.base,
@@ -218,105 +345,31 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     ...SHADOWS.card,
   },
-  cabeceraTarjetaClub: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  tarjetaAccesoDestacada: {
+    borderWidth: 1.5,
+    borderColor: COLORS.brandAccent,
   },
-  iconoClubContenedor: {
-    width: 40,
-    height: 40,
+  iconoAccesoCaja: {
+    width: 44,
+    height: 44,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.brandPrimarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
   },
-  infoClubContenedor: {
-    flex: 1,
-  },
-  tituloClub: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  subtituloClub: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-  divisor: {
-    height: 1,
-    backgroundColor: COLORS.borderSubtle,
-    marginVertical: SPACING.md,
-  },
-  filaDetalleClub: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.sm,
-  },
-  etiquetaDetalle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    fontWeight: '500',
-  },
-  valorConIcono: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs + 2,
-  },
-  textoDetalle: {
-    fontSize: 13,
-    color: COLORS.textPrimary,
-    fontWeight: '600',
-  },
-  tarjetaInfo: {
-    backgroundColor: COLORS.bgElevated,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.base,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-  },
-  tituloInfo: {
-    ...TYPOGRAPHY.body,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.xs,
-  },
-  cuerpoInfo: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-  },
-  tarjetaAccesoClub: {
-    backgroundColor: COLORS.bgSurface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.base,
-    borderWidth: 1.5,
-    borderColor: COLORS.brandAccent,
-    ...SHADOWS.card,
-  },
-  filaAccesoClub: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconoAccesoClubContenedor: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.md,
+  iconoAccesoCajaDestacada: {
     backgroundColor: COLORS.brandAccentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
   },
-  infoAccesoClub: {
+  infoAcceso: {
     flex: 1,
+    marginRight: SPACING.sm,
   },
-  tituloAccesoClub: {
+  tituloAcceso: {
     ...TYPOGRAPHY.cardTitle,
     color: COLORS.textPrimary,
   },
-  subtituloAccesoClub: {
+  subtituloAcceso: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
     marginTop: 2,

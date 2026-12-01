@@ -144,7 +144,7 @@ export const SHADOWS = {
 
 1. **`Icons.js`:** Catálogo único de íconos SVG parametrizados por `size` y `color`.
 2. **`ScreenHeader`:** Cabecera institucional única con 2 variantes estrictas:
-   - `variante="hero"`: Exclusiva de `DashboardScreen` (bordes inferiores `RADIUS.sheet`, saludo, insignia de rol, píldora tenant y botón circular salir).
+   - `variante="hero"`: Exclusiva de `DashboardScreen` (bordes inferiores `RADIUS.sheet`, saludo, insignia de rol, píldora tenant, slot opcional `contextoHero` `{ texto, variante, icono }` y botón circular salir).
    - `variante="compact"`: Obligatoria en todas las demás pantallas (bordes inferiores `RADIUS.lg`, botón circular `38x38` Volver a la izquierda, `titulo` + `subtitulo` en `brandPrimarySoft`, botón `38x38` Salir a la derecha y slot opcional `subTabs` debajo).
 3. **`SearchFilterBar`:** Banda fija bajo el `ScreenHeader` (`bgSurface`, borde inferior `borderSubtle`) para buscador (`Input` con `mostrarContador={false}`) y filtros (`Select` para 2+ dimensiones o máximo 4 píldoras para un filtro único).
 4. **`MetricCard`:** Tarjeta de KPI uniforme (colocada dentro del área scrollable, nunca incrustada en la cabecera oscura).
@@ -178,4 +178,5 @@ export const SHADOWS = {
 - **`CalendarPickerModal`:** Selector mensual con cambio rápido por **Año** y **Mes** mediante cuadrícula, más límites opcionales (`anioMinimo`, `anioMaximo`, `fechaMinima`, `fechaMaxima`, `anioInicialDefecto`).
 - **`Toast`:** `visible`, `mensaje`, `tipo` (`'success' | 'error' | 'warning' | 'info'`), `onCerrar`.
 - **`ConfirmBottomSheet`:** `visible`, `titulo`, `mensaje`, `textoConfirmar`, `textoCancelar`, `esDestructivo`, `cargando`, `onConfirmar`, `onCancelar`.
+- **`ScreenHeader`:** `variante` (`'hero' | 'compact'`), `titulo`, `subtitulo`, `superTitulo`, `etiquetaRol`, `nombreAcademia`, `contextoHero`, `onVolver`, `onCerrarSesion`, `accionDerecha`, `subTabs`, `subTabActiva`, `onCambiarSubTab`, `style`.
 - **`FormModal`:** `visible`, `titulo`, `subtitulo`, `textoGuardar`, `cargando`, `deshabilitadoGuardar`, `errorGeneral`, `onGuardar`, `onCerrar`, `children`.

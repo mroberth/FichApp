@@ -73,6 +73,7 @@ function ContenidoPrincipal() {
         <View style={[styles.contenedorTab, tabActiva === 'inicio' ? styles.tabActiva : styles.tabInactiva]}>
           <DashboardScreen
             usuario={usuario}
+            esVisible={tabActiva === 'inicio'}
             onNavegar={cambiarTab}
             onCerrarSesion={abrirSheetLogout}
           />

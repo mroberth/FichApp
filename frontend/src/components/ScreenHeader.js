@@ -17,6 +17,7 @@ export const ScreenHeader = ({
   superTitulo = null,
   etiquetaRol = null,
   nombreAcademia = null,
+  contextoHero = null, // { texto, variante, icono } opcional en la fila inferior del Hero
   onVolver = null,
   onCerrarSesion = null,
   accionDerecha = null,
@@ -62,13 +63,25 @@ export const ScreenHeader = ({
           </View>
         </View>
 
-        {Boolean(nombreAcademia) && (
-          <View style={styles.pildoraAcademia}>
-            <IconoEscudo size={18} color={COLORS.brandAccent} />
-            <Text style={styles.textoAcademia} numberOfLines={1}>
-              {nombreAcademia}
-            </Text>
-            <View style={styles.puntoActivo} />
+        {(Boolean(nombreAcademia) || Boolean(contextoHero)) && (
+          <View style={styles.heroPie}>
+            {Boolean(nombreAcademia) && (
+              <View style={styles.pildoraAcademia}>
+                <IconoEscudo size={18} color={COLORS.brandAccent} />
+                <Text style={styles.textoAcademia} numberOfLines={1}>
+                  {nombreAcademia}
+                </Text>
+                <View style={styles.puntoActivo} />
+              </View>
+            )}
+
+            {Boolean(contextoHero) && (
+              <Badge
+                texto={contextoHero.texto}
+                variante={contextoHero.variante || 'primary'}
+                icono={contextoHero.icono}
+              />
+            )}
           </View>
         )}
       </View>
@@ -187,15 +200,22 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: SPACING.xs + 2,
   },
+  heroPie: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
   pildoraAcademia: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     backgroundColor: COLORS.overlayLight,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs + 2,
     borderRadius: RADIUS.full,
     gap: SPACING.xs + 2,
+    flexShrink: 1,
   },
   textoAcademia: {
     ...TYPOGRAPHY.caption,

@@ -167,6 +167,7 @@ frontend/
     │   └── jugadorService.js                  # Endpoints de atletas y ficha médica (/api/v1/jugadores)
     ├── hooks/
     │   ├── useAuth.js                         # Custom hook de sesión
+    │   ├── useDashboard.js                    # Custom hook de métricas y resumen por rol (caché 60s)
     │   ├── useUsuarios.js                     # Custom hook para gestión de personal
     │   ├── useEstructuraClub.js               # Custom hook para estructura del club (temporadas, categorías, equipos)
     │   └── useJugadores.js                    # Custom hook para atletas, filtros, validación y ficha médica

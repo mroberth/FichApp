@@ -253,6 +253,32 @@ export function IconoAlerta({ size = 28, color = COLORS.warning }) {
   );
 }
 
+export function IconoPersonal({ size = 20, color = COLORS.brandPrimary }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M16 21V19C16 17.9391 15.5786 16.9217 14.8284 16.1716C14.0783 15.4214 13.0609 15 12 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="8.5" cy="7" r="4" stroke={color} strokeWidth={2} />
+      <Path d="M20 8V14M17 11H23" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function IconoCaja({ size = 20, color = COLORS.brandPrimary }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={2} y={5} width={20} height={14} rx={2} stroke={color} strokeWidth={2} />
+      <Path d="M2 10H22" stroke={color} strokeWidth={2} />
+      <Path d="M6 15H10" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 const MAPA_ICONOS = {
   volver: IconoFlechaAtras,
   flecha: IconoFlechaDerecha,
@@ -270,6 +296,8 @@ const MAPA_ICONOS = {
   buscar: IconoBuscar,
   vacio: IconoBandejaVacia,
   alerta: IconoAlerta,
+  personal: IconoPersonal,
+  caja: IconoCaja,
 };
 
 /**

@@ -8,8 +8,8 @@ const obtenerBaseUrl = () => {
     return "http://localhost:8000";
   }
   if (Platform.OS === "android") {
-    // 192.168.50.106 es la dirección IP de la máquina host en la red local
-    return "http://192.168.50.106:8000";
+    // 192.168.50.119 es la dirección IP de la máquina host en la red local
+    return "http://192.168.50.119:8000";
   }
   // iOS Simulator o fallback
   return "http://localhost:8000";

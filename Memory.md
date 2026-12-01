@@ -45,6 +45,7 @@ Este documento registra los acuerdos técnicos definitivos y el progreso actual 
    - **Cero valores literales y contrato único en español:** Prohibido usar colores hexadecimales, `rgba(...)` o estilos de sombra fuera de `tokens.js` (extendido con `TYPOGRAPHY`, `RADIUS.xs`, `SHADOWS.sm` y variantes de estado/overlay). Todos los componentes comparten un contrato único de props en español (`titulo`, `variante`, `onCerrar`, etc.).
    - **Validación en tiempo real y reglas visibles en inputs:** Todo `Input` de formulario muestra su `regla` y valida en cada cambio (`onChangeText`), desplegando errores al instante y bloqueando el botón de guardado en `FormModal` mientras existan campos inválidos o verificaciones en curso.
    - **Reglas de inscripción de atletas (`negocio.jugador`):** Edad permitida de 3 a 80 años cumplidos y prohibición estricta de duplicar cédulas contra otros atletas (`negocio.jugador`) o contra personal de la academia (`seguridad.usuario`).
+   - **Aislamiento de Dashboard por rol (`useDashboard.js`):** El rol `entrenador` nunca invoca rutas protegidas con `AdminMiddleware` (como `/api/v1/usuarios`) ni visualiza métricas financieras o de nómina; los módulos futuros (ej. Fase 5) se reservan con estado neutro (`Próximamente` / `Pendiente`) sin montos ficticios (`$0.00`).
 
 ---
 
