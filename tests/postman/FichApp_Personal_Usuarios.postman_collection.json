@@ -1,0 +1,334 @@
+{
+  "info": {
+    "_postman_id": "7b0a8c2f-3d1e-4f5a-9c2b-8a7e6f1d2c3b",
+    "name": "FichApp — Fase 2: Gestión de Personal / Usuarios",
+    "description": "Colección de pruebas para endpoints de gestión de usuarios y personal (administradores y entrenadores) con aislamiento multi-tenant y roles.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nuevo_usuario_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador (Obtener Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y éxito en login', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.token).to.be.a('string');",
+              "    pm.collectionVariables.set('token', jsonData.datos.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre_usuario\": \"obelisco_admin\",\n    \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Listar Personal de Academia",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y listado de usuarios retornado', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios"]
+        }
+      }
+    },
+    {
+      "name": "3. Crear Usuario Entrenador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y usuario creado', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.rol_codigo).to.eql('entrenador');",
+              "    pm.collectionVariables.set('nuevo_usuario_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Ricardo\",\n    \"apellido\": \"Páez\",\n    \"tipo_cedula\": \"V\",\n    \"cedula\": \"18999888\",\n    \"nombre_usuario\": \"ricardo.paez\",\n    \"clave\": \"Entrenador2026*\",\n    \"rol\": \"entrenador\",\n    \"correo\": \"ricardo.paez@obeliscofc.com\",\n    \"telefono\": \"+584145550011\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios"]
+        }
+      }
+    },
+    {
+      "name": "4. Validar Conflicto de Duplicado (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 y código CONFLICTO_REGISTRO', function () {",
+              "    pm.response.to.have.status(409);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('CONFLICTO_REGISTRO');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Ricardo\",\n    \"apellido\": \"Páez\",\n    \"tipo_cedula\": \"V\",\n    \"cedula\": \"18999888\",\n    \"nombre_usuario\": \"ricardo.paez\",\n    \"clave\": \"Entrenador2026*\",\n    \"rol\": \"entrenador\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios"]
+        }
+      }
+    },
+    {
+      "name": "5. Obtener Detalle de Usuario por ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y detalle de usuario consistente', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('nuevo_usuario_id'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios/{{nuevo_usuario_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios", "{{nuevo_usuario_id}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Actualizar Datos de Personal",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y datos actualizados correctamente', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Ricardo David');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Ricardo David\",\n    \"apellido\": \"Páez\",\n    \"rol\": \"entrenador\",\n    \"correo\": \"ricardo.david@obeliscofc.com\",\n    \"telefono\": \"+584145550099\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios/{{nuevo_usuario_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios", "{{nuevo_usuario_id}}"]
+        }
+      }
+    },
+    {
+      "name": "7. Desactivar Usuario (Estado Inactivo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y usuario marcado inactivo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.estado).to.eql('inactivo');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"estado\": \"inactivo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios/{{nuevo_usuario_id}}/estado",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios", "{{nuevo_usuario_id}}", "estado"]
+        }
+      }
+    },
+    {
+      "name": "8. Validar Acceso Denegado para Usuario Inactivo (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 y error USUARIO_INACTIVO', function () {",
+              "    pm.response.to.have.status(403);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('USUARIO_INACTIVO');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre_usuario\": \"ricardo.paez\",\n    \"clave\": \"Entrenador2026*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    }
+  ]
+}

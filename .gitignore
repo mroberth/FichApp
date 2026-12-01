@@ -1,0 +1,16 @@
+# Dependencias
+backend/vendor/
+node_modules/
+
+# Variables de entorno y secretos (conservar .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs y temporales
+*.log
+.phpunit.result.cache
+.DS_Store
+.phpunit.cache/
+.vscode/
+.idea/

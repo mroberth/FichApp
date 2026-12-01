@@ -1,0 +1,724 @@
+{
+  "info": {
+    "_postman_id": "8f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+    "name": "FichApp — Fase 3: Submódulo 3.1 - Estructura Base del Club",
+    "description": "Colección de pruebas para endpoints de Estructura Base del Club: Temporadas, Categorías y Equipos con aislamiento multi-tenant y perfiles de seguridad.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "temporada_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoria_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "equipo_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y token obtenido', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.token).to.be.a('string');",
+              "    pm.collectionVariables.set('token', jsonData.datos.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre_usuario\": \"obelisco_admin\",\n    \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Crear Temporada",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y temporada creada exitosamente', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Temporada 2026-I');",
+              "    pm.collectionVariables.set('temporada_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Temporada 2026-I\",\n    \"anio\": 2026,\n    \"periodo\": \"apertura\",\n    \"es_activa\": false,\n    \"fecha_inicio\": \"2026-01-15\",\n    \"fecha_fin\": \"2026-06-30\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/temporadas",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "temporadas"]
+        }
+      }
+    },
+    {
+      "name": "3. Listar Temporadas",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y array de temporadas retornado', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos).to.be.an('array');",
+              "    pm.expect(jsonData.datos.length).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/temporadas",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "temporadas"]
+        }
+      }
+    },
+    {
+      "name": "4. Obtener Temporada por ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y datos de temporada', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('temporada_id'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/temporadas/{{temporada_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "temporadas", "{{temporada_id}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Activar Temporada",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y temporada marcada como activa', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.es_activa).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/temporadas/{{temporada_id}}/activar",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "temporadas", "{{temporada_id}}", "activar"]
+        }
+      }
+    },
+    {
+      "name": "6. Obtener Temporada Activa",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y temporada activa devuelta', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('temporada_id'));",
+              "    pm.expect(jsonData.datos.es_activa).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/temporadas/activa",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "temporadas", "activa"]
+        }
+      }
+    },
+    {
+      "name": "7. Crear Categoría (Fútbol Campo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y categoría creada', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Sub-11');",
+              "    pm.expect(jsonData.datos.modalidad).to.eql('futbol_campo');",
+              "    pm.collectionVariables.set('categoria_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Sub-11\",\n    \"modalidad\": \"futbol_campo\",\n    \"anio_base\": 2015,\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/categorias",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "categorias"]
+        }
+      }
+    },
+    {
+      "name": "8. Crear Categoría (Fútbol Sala)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y categoría sala creada', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Sub-11');",
+              "    pm.expect(jsonData.datos.modalidad).to.eql('futbol_sala');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"Sub-11\",\n    \"modalidad\": \"futbol_sala\",\n    \"anio_base\": 2015,\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/categorias",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "categorias"]
+        }
+      }
+    },
+    {
+      "name": "9. Listar Categorías",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y array de categorías con total_equipos', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos).to.be.an('array');",
+              "    pm.expect(jsonData.datos.length).to.be.above(0);",
+              "    pm.expect(jsonData.datos[0]).to.have.property('total_equipos');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/categorias",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "categorias"]
+        }
+      }
+    },
+    {
+      "name": "10. Obtener Categoría por ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y datos de categoría específica', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('categoria_id'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/categorias/{{categoria_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "categorias", "{{categoria_id}}"]
+        }
+      }
+    },
+    {
+      "name": "11. Crear Equipo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y equipo creado vinculado a la categoría', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Equipo A');",
+              "    pm.expect(jsonData.datos.id_categoria).to.eql(pm.collectionVariables.get('categoria_id'));",
+              "    pm.collectionVariables.set('equipo_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"id_categoria\": \"{{categoria_id}}\",\n    \"nombre\": \"Equipo A\",\n    \"genero\": \"masculino\",\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos"]
+        }
+      }
+    },
+    {
+      "name": "12. Validar Conflicto de Duplicidad en Equipo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 por equipo duplicado en la misma categoría', function () {",
+              "    pm.response.to.have.status(409);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('CONFLICTO_REGISTRO');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"id_categoria\": \"{{categoria_id}}\",\n    \"nombre\": \"Equipo A\",\n    \"genero\": \"masculino\",\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos"]
+        }
+      }
+    },
+    {
+      "name": "13. Listar Equipos",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y array de equipos con datos de categoría', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos).to.be.an('array');",
+              "    pm.expect(jsonData.datos.length).to.be.above(0);",
+              "    pm.expect(jsonData.datos[0]).to.have.property('categoria_nombre');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos"]
+        }
+      }
+    },
+    {
+      "name": "14. Obtener Equipo por ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y datos completos de equipo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('equipo_id'));",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Equipo A');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}"]
+        }
+      }
+    },
+    {
+      "name": "15. Actualizar Equipo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y equipo actualizado', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Equipo Competición');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"id_categoria\": \"{{categoria_id}}\",\n    \"nombre\": \"Equipo Competición\",\n    \"genero\": \"masculino\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}"]
+        }
+      }
+    },
+    {
+      "name": "16. Cambiar Estado Equipo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y estado de equipo cambiado a inactivo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.estado).to.eql('inactivo');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"estado\": \"inactivo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/estado",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "estado"]
+        }
+      }
+    },
+    {
+      "name": "17. Rechazo Nombre Categoría Inválido (Solo Números)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 422 y error de formato en nombre de categoría', function () {",
+              "    pm.response.to.have.status(422);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('DATOS_INVALIDOS');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"nombre\": \"12345\",\n    \"modalidad\": \"futbol_campo\",\n    \"anio_base\": 2016,\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/categorias",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "categorias"]
+        }
+      }
+    },
+    {
+      "name": "18. Rechazo Nombre Equipo Inválido (Caracteres Extraños)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 422 y error de formato en nombre de equipo', function () {",
+              "    pm.response.to.have.status(422);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('DATOS_INVALIDOS');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"id_categoria\": \"{{categoria_id}}\",\n    \"nombre\": \"Equipo #1 *Top*\",\n    \"genero\": \"masculino\",\n    \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos"]
+        }
+      }
+    }
+  ]
+}
