@@ -1,5 +1,5 @@
 // src/screens/DashboardScreen.js
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,21 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { MetricCard } from '../components/MetricCard';
 import { DataCard } from '../components/DataCard';
 import { StateView } from '../components/StateView';
+import { Toast } from '../components/Toast';
 import { Icono, IconoFlechaDerecha } from '../components/Icons';
 import { useDashboard } from '../hooks/useDashboard';
+
+const ETIQUETA_ROL_TECNICO = {
+  principal: 'PRINCIPAL',
+  asistente: 'ASISTENTE',
+  preparador_fisico: 'PREP. FÍSICO',
+  entrenador_porteros: 'PORTEROS',
+};
+
+function capitalizarTexto(texto) {
+  if (!texto || typeof texto !== 'string') return '';
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
 
 function TarjetaAcceso({ icono, titulo, subtitulo, destacado = false, onPress }) {
   return (
@@ -50,6 +63,7 @@ function AdminDashboardContent({ datos, cargando, onNavegar }) {
     equiposActivos,
     atletasActivos,
     atletasSinFicha,
+    totalRepresentantes,
     personalActivo,
   } = datos;
 
@@ -141,12 +155,28 @@ function AdminDashboardContent({ datos, cargando, onNavegar }) {
           />
 
           <TarjetaAcceso
+            icono="trofeo"
+            titulo="Planteles y Cuerpo Técnico"
+            subtitulo="Asigna atletas base, refuerzos, dorsales y cuerpo técnico"
+            onPress={() => onNavegar('planteles')}
+          />
+
+          <TarjetaAcceso
             icono="jugador"
             titulo="Atletas y Ficha Médica"
             subtitulo={`${atletasActivos} ${
               atletasActivos === 1 ? 'atleta activo' : 'atletas activos'
             } en el club`}
             onPress={() => onNavegar('atletas')}
+          />
+
+          <TarjetaAcceso
+            icono="personal"
+            titulo="Representantes y Familias"
+            subtitulo={`${totalRepresentantes} ${
+              totalRepresentantes === 1 ? 'representante activo' : 'representantes activos'
+            } registrados`}
+            onPress={() => onNavegar('representantes')}
           />
 
           <TarjetaAcceso
@@ -182,8 +212,9 @@ function AdminDashboardContent({ datos, cargando, onNavegar }) {
   );
 }
 
-function EntrenadorDashboardContent({ datos, onNavegar }) {
-  const { temporadaActiva } = datos;
+function EntrenadorDashboardContent({ datos, cargando, onNavegar, onPasarAsistencia }) {
+  const { temporadaActiva, misEquipos = [], misAtletasTotal = 0 } = datos;
+  const tieneEquipos = misEquipos.length > 0;
 
   return (
     <>
@@ -192,14 +223,14 @@ function EntrenadorDashboardContent({ datos, onNavegar }) {
       <View style={styles.filaMetricas}>
         <MetricCard
           etiqueta="Mis Equipos"
-          valor="—"
-          detalle="Sin asignaciones aún"
+          valor={cargando ? '—' : misEquipos.length}
+          detalle={temporadaActiva ? temporadaActiva.nombre : 'Sin temporada activa'}
           icono="trofeo"
         />
         <MetricCard
           etiqueta="Mis Atletas"
-          valor="—"
-          detalle="Sin asignaciones aún"
+          valor={cargando ? '—' : misAtletasTotal}
+          detalle={tieneEquipos ? 'Total en tus planteles' : 'Sin asignaciones aún'}
           icono="jugador"
         />
       </View>
@@ -207,17 +238,58 @@ function EntrenadorDashboardContent({ datos, onNavegar }) {
       <View style={styles.bloqueSeccion}>
         <Text style={styles.seccionTitulo}>Mis Planteles Asignados</Text>
 
-        <StateView
-          tipo="empty"
-          compacto
-          icono="trofeo"
-          titulo="Sin planteles asignados"
-          mensaje={
-            temporadaActiva
-              ? `Aún no tienes equipos asignados en ${temporadaActiva.nombre}. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.`
-              : 'Aún no tienes equipos asignados en la temporada vigente. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.'
-          }
-        />
+        {cargando && !tieneEquipos ? (
+          <StateView tipo="loading" compacto titulo="Cargando tus planteles..." />
+        ) : !tieneEquipos ? (
+          <StateView
+            tipo="empty"
+            compacto
+            icono="trofeo"
+            titulo="Sin planteles asignados"
+            mensaje={
+              temporadaActiva
+                ? `Aún no tienes equipos asignados en ${temporadaActiva.nombre}. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.`
+                : 'Aún no tienes equipos asignados en la temporada vigente. Aquí aparecerán tus planteles para pasar asistencia en 1 toque.'
+            }
+          />
+        ) : (
+          misEquipos.map((eq) => {
+            const modalidad = eq.categoria_modalidad === 'futbol_sala' ? 'Fútbol Sala' : 'Fútbol Campo';
+            const totalAtletas = Number(eq.total_jugadores) || 0;
+            const avatar = (eq.nombre || 'EQ').trim().slice(0, 2).toUpperCase();
+
+            return (
+              <DataCard
+                key={eq.id_asignacion || eq.id}
+                avatarTexto={avatar}
+                titulo={eq.nombre}
+                subtitulo={`${eq.categoria_nombre || 'Categoría'} · ${modalidad}`}
+                badgeEstado={{
+                  texto: ETIQUETA_ROL_TECNICO[eq.rol_cuerpo_tecnico] || eq.rol_cuerpo_tecnico,
+                  variante: eq.rol_cuerpo_tecnico === 'principal' ? 'accent' : 'primary',
+                }}
+                detalles={[
+                  {
+                    etiqueta: 'Plantel',
+                    valor: `${totalAtletas} ${totalAtletas === 1 ? 'atleta' : 'atletas'}`,
+                  },
+                  {
+                    etiqueta: 'Género',
+                    valor: capitalizarTexto(eq.genero),
+                  },
+                ]}
+                acciones={[
+                  {
+                    titulo: 'Pasar Asistencia',
+                    variante: 'primarySoft',
+                    icono: 'check',
+                    onPress: () => onPasarAsistencia && onPasarAsistencia(eq),
+                  },
+                ]}
+              />
+            );
+          })
+        )}
       </View>
 
       {Boolean(onNavegar) && (
@@ -248,6 +320,17 @@ export const DashboardScreen = React.memo(({
     esVisible
   );
 
+  const [toast, setToast] = useState({ visible: false, mensaje: '', tipo: 'info' });
+  const mostrarToast = (mensaje, tipo = 'info') => setToast({ visible: true, mensaje, tipo });
+  const ocultarToast = () => setToast((prev) => ({ ...prev, visible: false }));
+
+  const manejarPasarAsistencia = (equipo) => {
+    mostrarToast(
+      `Plantel ${equipo.nombre} (${equipo.total_jugadores || 0} atletas): pase de asistencia offline listo para Fase 4.`,
+      'info'
+    );
+  };
+
   // Fecha en formato legible
   const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
   const fechaHoy = new Date().toLocaleDateString('es-ES', opcionesFecha);
@@ -267,44 +350,55 @@ export const DashboardScreen = React.memo(({
       };
 
   return (
-    <ScrollView
-      style={styles.pantalla}
-      contentContainerStyle={styles.scrollContenido}
-      refreshControl={
-        <RefreshControl
-          refreshing={refrescando}
-          onRefresh={refrescar}
-          colors={[COLORS.brandPrimary]}
-          tintColor={COLORS.brandPrimary}
-        />
-      }
-    >
-      <ScreenHeader
-        variante="hero"
-        superTitulo={fechaCapitalizada}
-        titulo={nombreCompleto}
-        subtitulo={`@${usuario?.nombre_usuario || ''}`}
-        etiquetaRol={esAdmin ? 'ADMINISTRADOR' : 'ENTRENADOR'}
-        nombreAcademia={usuario?.academia_nombre || 'Obelisco FC'}
-        contextoHero={contextoHero}
-        onCerrarSesion={onCerrarSesion}
+    <View style={styles.pantalla}>
+      <Toast
+        visible={toast.visible}
+        mensaje={toast.mensaje}
+        tipo={toast.tipo}
+        onCerrar={ocultarToast}
       />
 
-      <View style={styles.cuerpo}>
-        {esAdmin ? (
-          <AdminDashboardContent
-            datos={datos}
-            cargando={cargando}
-            onNavegar={onNavegar}
+      <ScrollView
+        style={styles.pantalla}
+        contentContainerStyle={styles.scrollContenido}
+        refreshControl={
+          <RefreshControl
+            refreshing={refrescando}
+            onRefresh={refrescar}
+            colors={[COLORS.brandPrimary]}
+            tintColor={COLORS.brandPrimary}
           />
-        ) : (
-          <EntrenadorDashboardContent
-            datos={datos}
-            onNavegar={onNavegar}
-          />
-        )}
-      </View>
-    </ScrollView>
+        }
+      >
+        <ScreenHeader
+          variante="hero"
+          superTitulo={fechaCapitalizada}
+          titulo={nombreCompleto}
+          subtitulo={`@${usuario?.nombre_usuario || ''}`}
+          etiquetaRol={esAdmin ? 'ADMINISTRADOR' : 'ENTRENADOR'}
+          nombreAcademia={usuario?.academia_nombre || 'Obelisco FC'}
+          contextoHero={contextoHero}
+          onCerrarSesion={onCerrarSesion}
+        />
+
+        <View style={styles.cuerpo}>
+          {esAdmin ? (
+            <AdminDashboardContent
+              datos={datos}
+              cargando={cargando}
+              onNavegar={onNavegar}
+            />
+          ) : (
+            <EntrenadorDashboardContent
+              datos={datos}
+              cargando={cargando}
+              onNavegar={onNavegar}
+              onPasarAsistencia={manejarPasarAsistencia}
+            />
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 });
 

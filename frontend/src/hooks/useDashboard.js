@@ -6,7 +6,9 @@ import {
   equipoService,
 } from '../services/estructuraService';
 import { jugadorService } from '../services/jugadorService';
+import { representanteService } from '../services/representanteService';
 import { usuarioService } from '../services/usuarioService';
+import { plantelService } from '../services/plantelService';
 
 const ESTADO_INICIAL = {
   temporadaActiva: null,
@@ -16,8 +18,11 @@ const ESTADO_INICIAL = {
   totalEquipos: 0,
   atletasActivos: 0,
   atletasSinFicha: 0,
+  totalRepresentantes: 0,
   personalActivo: 0,
   totalPersonal: 0,
+  misEquipos: [],
+  misAtletasTotal: 0,
 };
 
 function esErrorDeRed(motivo) {
@@ -49,15 +54,16 @@ export const useDashboard = (usuario, esVisible = true) => {
 
     try {
       if (esAdmin) {
-        const [resTemp, resCat, resEq, resJug, resUsu] = await Promise.allSettled([
+        const [resTemp, resCat, resEq, resJug, resRep, resUsu] = await Promise.allSettled([
           temporadaService.obtenerActiva(forzarRecarga),
           categoriaService.listar({}, forzarRecarga),
           equipoService.listar({}, forzarRecarga),
           jugadorService.listar({ estado: 'activo', limite: 100, offset: 0 }, forzarRecarga),
+          representanteService.listar({ estado: 'activo', limite: 1, offset: 0 }, forzarRecarga),
           usuarioService.listar({}, forzarRecarga),
         ]);
 
-        const huboErrorRed = [resTemp, resCat, resEq, resJug, resUsu].some(
+        const huboErrorRed = [resTemp, resCat, resEq, resJug, resRep, resUsu].some(
           (r) => r.status === 'rejected' && esErrorDeRed(r.reason)
         );
         setSinConexion(huboErrorRed);
@@ -93,17 +99,34 @@ export const useDashboard = (usuario, esVisible = true) => {
           totalEquipos: resEq.status === 'fulfilled' ? listaEquipos.length : prev.totalEquipos,
           atletasActivos: resJug.status === 'fulfilled' ? atletasActivos : prev.atletasActivos,
           atletasSinFicha: resJug.status === 'fulfilled' ? atletasSinFicha : prev.atletasSinFicha,
+          totalRepresentantes:
+            resRep.status === 'fulfilled'
+              ? (resRep.value?.total ?? 0)
+              : prev.totalRepresentantes,
           personalActivo: resUsu.status === 'fulfilled' ? personalActivo : prev.personalActivo,
           totalPersonal: resUsu.status === 'fulfilled' ? listaUsuarios.length : prev.totalPersonal,
+          misEquipos: [],
+          misAtletasTotal: 0,
         }));
       } else {
         // Rol entrenador: solo consulta rutas públicas al tenant (sin AdminMiddleware)
-        const [resTemp] = await Promise.allSettled([
+        const [resTemp, resMisEq] = await Promise.allSettled([
           temporadaService.obtenerActiva(forzarRecarga),
+          plantelService.listarMisEquipos(null, forzarRecarga),
         ]);
 
-        const huboErrorRed = resTemp.status === 'rejected' && esErrorDeRed(resTemp.reason);
+        const huboErrorRed = [resTemp, resMisEq].some(
+          (r) => r.status === 'rejected' && esErrorDeRed(r.reason)
+        );
         setSinConexion(huboErrorRed);
+
+        const misEquipos =
+          resMisEq.status === 'fulfilled' && Array.isArray(resMisEq.value?.equipos)
+            ? resMisEq.value.equipos
+            : null;
+        const misAtletasTotal = misEquipos
+          ? misEquipos.reduce((acc, eq) => acc + (Number(eq.total_jugadores) || 0), 0)
+          : 0;
 
         setDatos((prev) => ({
           ...ESTADO_INICIAL,
@@ -113,6 +136,8 @@ export const useDashboard = (usuario, esVisible = true) => {
               : resTemp.reason?.estado === 404
                 ? null
                 : prev.temporadaActiva,
+          misEquipos: misEquipos !== null ? misEquipos : prev.misEquipos,
+          misAtletasTotal: misEquipos !== null ? misAtletasTotal : prev.misAtletasTotal,
         }));
       }
     } finally {

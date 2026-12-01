@@ -401,3 +401,54 @@ export const validarAnioBaseCategoria = (anioTexto, anioReferencia = new Date().
   }
   return { valido: true, mensaje: null };
 };
+
+/**
+ * Sanitiza dorsal en mayúsculas (alfanumérico hasta 5 caracteres).
+ */
+export const sanitizarDorsal = (valor) => {
+  if (typeof valor !== 'string') return '';
+  return valor.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+};
+
+/**
+ * Valida dorsal opcional (VARCHAR(5) alfanumérico, ej. 10 o 10B).
+ */
+export const validarDorsal = (valor) => {
+  const limpio = typeof valor === 'string' ? valor.trim().toUpperCase() : '';
+  if (!limpio) {
+    return { valido: true, mensaje: null };
+  }
+  if (limpio.length > 5) {
+    return { valido: false, mensaje: 'El dorsal no puede exceder 5 caracteres.' };
+  }
+  if (!/^[A-Z0-9]{1,5}$/.test(limpio)) {
+    return {
+      valido: false,
+      mensaje: 'Solo letras y números sin espacios ni símbolos (ej. 10 o 10B).',
+    };
+  }
+  return { valido: true, mensaje: null };
+};
+
+/**
+ * Valida posición táctica opcional (máx. 30 caracteres alfabéticos, espacios o guiones).
+ */
+export const validarPosicion = (valor) => {
+  const limpio = typeof valor === 'string' ? valor.trim() : '';
+  if (!limpio) {
+    return { valido: true, mensaje: null };
+  }
+  if (limpio.length > 30) {
+    return { valido: false, mensaje: 'La posición no puede exceder 30 caracteres.' };
+  }
+  if (
+    !/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s\-]+$/.test(limpio) ||
+    !/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(limpio)
+  ) {
+    return {
+      valido: false,
+      mensaje: 'Solo se permiten letras, espacios y guiones.',
+    };
+  }
+  return { valido: true, mensaje: null };
+};

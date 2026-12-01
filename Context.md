@@ -105,14 +105,19 @@ backend/
 │   │   ├── CrearJugadorDTO.php                # Validación para inscripción de atletas (cédula opcional)
 │   │   ├── ActualizarJugadorDTO.php           # Validación para actualización de atletas
 │   │   ├── CambiarEstadoJugadorDTO.php        # Validación para cambio de estado de atletas
-│   │   └── GuardarFichaMedicaDTO.php          # Validación para historial clínico y emergencias
+│   │   ├── GuardarFichaMedicaDTO.php          # Validación para historial clínico y emergencias
+│   │   ├── AsignarJugadorEquipoDTO.php        # Validación para asignación base/refuerzo y dorsal
+│   │   ├── ActualizarAsignacionJugadorDTO.php # Validación para edición de asignación en plantel
+│   │   ├── AsignarEntrenadorEquipoDTO.php     # Validación para asignación de cuerpo técnico
+│   │   └── ActualizarAsignacionEntrenadorDTO.php # Validación para cambio de rol técnico
 │   ├── Controllers/
 │   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil
 │   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── temporada_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, activar
 │   │   ├── categoria_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── equipo_controller.php              # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
-│   │   └── jugador_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado, eliminar, ficha médica
+│   │   ├── jugador_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado, eliminar, ficha médica
+│   │   └── asignacion_plantel_controller.php  # Funciones despachadoras: planteles, cuerpo técnico y mis-equipos
 │   ├── Services/
 │   │   ├── RateLimitService.php               # Algoritmo de bloqueo temporal en seguridad.rate_limit
 │   │   ├── AuthService.php                    # Login, verificación bcrypt y emisión de sesion_token
@@ -120,7 +125,8 @@ backend/
 │   │   ├── TemporadaService.php               # Ciclos deportivos, regla de temporada única activa y auditoría
 │   │   ├── CategoriaService.php               # Categorías formativas, validación de modalidad y auditoría
 │   │   ├── EquipoService.php                  # Planteles deportivos por categoría y auditoría
-│   │   └── JugadorService.php                 # Inscripción, cédula opcional, ficha médica satélite y auditoría
+│   │   ├── JugadorService.php                 # Inscripción, cédula opcional, ficha médica satélite y auditoría
+│   │   └── AsignacionPlantelService.php       # Conformación de planteles, regla base única, cuerpo técnico y auditoría
 │   ├── Repositories/
 │   │   ├── RateLimitRepository.php            # Operaciones sobre seguridad.rate_limit
 │   │   ├── UsuarioRepository.php              # Operaciones sobre seguridad.usuario y seguridad.rol
@@ -130,14 +136,17 @@ backend/
 │   │   ├── CategoriaRepository.php            # Operaciones sobre negocio.categoria
 │   │   ├── EquipoRepository.php               # Operaciones sobre negocio.equipo
 │   │   ├── JugadorRepository.php              # Operaciones sobre negocio.jugador
-│   │   └── FichaMedicaRepository.php          # Operaciones sobre negocio.ficha_medica (UPSERT)
+│   │   ├── FichaMedicaRepository.php          # Operaciones sobre negocio.ficha_medica (UPSERT)
+│   │   ├── AsignacionJugadorRepository.php    # Operaciones sobre negocio.asignacion_jugador_equipo
+│   │   └── AsignacionEntrenadorRepository.php # Operaciones sobre negocio.asignacion_entrenador_equipo
 │   └── routes/
 │       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
 │       ├── usuarios.php                       # Endpoints de personal (/api/v1/usuarios/...)
 │       ├── temporadas.php                     # Endpoints de temporadas (/api/v1/temporadas/...)
 │       ├── categorias.php                     # Endpoints de categorías (/api/v1/categorias/...)
 │       ├── equipos.php                        # Endpoints de equipos (/api/v1/equipos/...)
-│       └── jugadores.php                      # Endpoints de atletas y ficha médica (/api/v1/jugadores/...)
+│       ├── jugadores.php                      # Endpoints de atletas y ficha médica (/api/v1/jugadores/...)
+│       └── planteles.php                      # Endpoints de planteles, cuerpo técnico y mis-equipos
 └── tests/
     ├── Unit/                                  # Pruebas unitarias PHPUnit
     └── postman/                               # Colecciones Postman de integración
@@ -156,6 +165,8 @@ frontend/
 │       └── fichapp-design-system/
 │           └── SKILL.md                       # Especificación del Design System
 └── src/
+    ├── navigation/
+    │   └── AppNavigator.js                    # Orquestador de rutas, pestañas montadas y sesión
     ├── theme/
     │   └── tokens.js                          # Tokens de diseño (COLORS, SPACING, RADIUS, SHADOWS)
     ├── services/
@@ -164,13 +175,17 @@ frontend/
     │   ├── authService.js                     # Endpoints de autenticación (/login, /logout, /perfil)
     │   ├── usuarioService.js                  # Endpoints de personal y usuarios (/api/v1/usuarios)
     │   ├── estructuraService.js               # Endpoints de temporadas, categorías y equipos
-    │   └── jugadorService.js                  # Endpoints de atletas y ficha médica (/api/v1/jugadores)
+    │   ├── jugadorService.js                  # Endpoints de atletas y ficha médica (/api/v1/jugadores)
+    │   ├── representanteService.js            # Endpoints de representantes y vínculos N:M
+    │   └── plantelService.js                  # Endpoints de planteles, cuerpo técnico y mis-equipos
     ├── hooks/
     │   ├── useAuth.js                         # Custom hook de sesión
     │   ├── useDashboard.js                    # Custom hook de métricas y resumen por rol (caché 60s)
     │   ├── useUsuarios.js                     # Custom hook para gestión de personal
     │   ├── useEstructuraClub.js               # Custom hook para estructura del club (temporadas, categorías, equipos)
-    │   └── useJugadores.js                    # Custom hook para atletas, filtros, validación y ficha médica
+    │   ├── useJugadores.js                    # Custom hook para atletas, filtros, validación y ficha médica
+    │   ├── useRepresentantes.js               # Custom hook para representantes, disponibilidad y vínculos familiares
+    │   └── usePlanteles.js                    # Custom hook para conformación de planteles y cuerpo técnico
     ├── utils/
     │   └── validators.js                      # Sanitización y validaciones reactivas
     ├── components/
@@ -197,5 +212,8 @@ frontend/
         ├── DashboardScreen.js                 # Panel de inicio diferenciado (Admin vs Entrenador)
         ├── PersonalScreen.js                  # Pantalla de gestión de personal y accesos
         ├── EstructuraClubScreen.js            # Gestión integral de temporadas, categorías y equipos del club
-        └── AtletasScreen.js                   # Gestión de atletas, cédula opcional y ficha médica satélite (UPSERT)
+        ├── AtletasScreen.js                   # Gestión de atletas, cédula opcional y ficha médica satélite (UPSERT)
+        ├── RepresentantesScreen.js            # Gestión de representantes, reutilización familiar y vínculos N:M
+        ├── PlantelesScreen.js                 # Conformación de planteles (base/refuerzos/dorsales) y cuerpo técnico
+        └── PerfilScreen.js                    # Vista de perfil del usuario autenticado y cierre de sesión
 ```

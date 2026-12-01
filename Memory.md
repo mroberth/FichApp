@@ -83,7 +83,7 @@ Este documento registra los acuerdos técnicos definitivos y el progreso actual 
   - [x] Frontend: Sincronización en tiempo real del perfil editado en el Dashboard y almacenamiento seguro sin requerir recargar la app.
   - [x] Frontend: Botón de cierre de sesión en cabeceras superiores con hoja de confirmación `ConfirmBottomSheet`.
   - [x] Frontend: Píldora de navegación activa con esquinas redondeadas orgánicas (`borderRadius: 20`, `overflow: 'hidden'`).
-- [ ] **Fase 3: Backend & Frontend — Módulo de Estructura Deportiva, Atletas y Familias (`negocio`)**
+- [x] **Fase 3: Backend & Frontend — Módulo de Estructura Deportiva, Atletas y Familias (`negocio`) (FASE CULMINADA)**
   - [x] **Submódulo 3.1: Estructura Base del Club (Temporadas, Categorías y Equipos) — Backend**
     - [x] DTOs inmutables con validación estricta (`CrearTemporadaDTO`, `ActualizarTemporadaDTO`, `CrearCategoriaDTO`, `ActualizarCategoriaDTO`, `CambiarEstadoCategoriaDTO`, `CrearEquipoDTO`, `ActualizarEquipoDTO`, `CambiarEstadoEquipoDTO`).
     - [x] Repositorios con consultas preparadas PDO (`TemporadaRepository`, `CategoriaRepository`, `EquipoRepository`).
@@ -118,8 +118,12 @@ Este documento registra los acuerdos técnicos definitivos y el progreso actual 
     - [x] Completar `tokens.js` (`TYPOGRAPHY`, `RADIUS.xs`, `SHADOWS.sm`, colores semánticos/overlay) y congelar reglas en `SKILL.md`, `Memory.md` y `Skills.md`.
     - [x] Crear bloques estructurales base (`Icons.js`, `Badge.js`, `MetricCard.js`, `StateView.js`, `ToggleCheck.js`, `ScreenHeader.js`, `SearchFilterBar.js`, `DataCard.js`, `FloatingActionButton.js`, `FormModal.js`).
     - [x] Refactorizar progresivamente `LoginScreen.js`, `DashboardScreen.js`, `PersonalScreen.js`, `EstructuraClubScreen.js`, `AtletasScreen.js` y vista Perfil en `App.js`.
-  - [ ] **Submódulo 3.3: Representantes y Vínculos Familiares (`negocio.representante`, `negocio.jugador_representante`)**
-  - [ ] **Submódulo 3.4: Asignación de Planteles y Cuerpo Técnico (`negocio.asignacion_jugador_equipo`, `negocio.asignacion_entrenador_equipo`)**
+  - [x] **Submódulo 3.3: Representantes y Vínculos Familiares (`negocio.representante`, `negocio.jugador_representante`)**
+    - [x] Backend: DTOs inmutables (`CrearRepresentanteDTO`, `ActualizarRepresentanteDTO`, `CambiarEstadoRepresentanteDTO`, `VincularRepresentanteDTO`, `ActualizarVinculoFamiliarDTO`), repositorios PDO, servicio transaccional con auditoría inmutable, controlador funcional, rutas (`/api/v1/representantes/...`, `/api/v1/jugadores/{id}/representantes/...`), pruebas PHPUnit (`RepresentanteServiceTest`) y colección Postman (`FichApp_Representantes_Vinculos.postman_collection.json`).
+    - [x] Frontend: Refactorización previa de navegación (`AppNavigator.js` + `PerfilScreen.js`), `representanteService.js`, `useRepresentantes.js`, `RepresentantesScreen.js` (`ListCrudScreen`, reutilización familiar por cédula con debounce 400ms, gestor N:M de vínculos y contacto principal único) e integración en Dashboard para rol administrador.
+  - [x] **Submódulo 3.4: Asignación de Planteles y Cuerpo Técnico (`negocio.asignacion_jugador_equipo`, `negocio.asignacion_entrenador_equipo`)**
+    - [x] Backend: DTOs inmutables (`AsignarJugadorEquipoDTO`, `ActualizarAsignacionJugadorDTO`, `AsignarEntrenadorEquipoDTO`, `ActualizarAsignacionEntrenadorDTO`), repositorios PDO (`AsignacionJugadorRepository`, `AsignacionEntrenadorRepository`), servicio transaccional con auditoría inmutable (`AsignacionPlantelService`), controlador funcional (`asignacion_plantel_controller.php`), rutas (`/api/v1/equipos/{id}/jugadores`, `/cuerpo-tecnico`, `/api/v1/jugadores/{id}/equipos`, `/api/v1/mis-equipos`, `/api/v1/entrenadores/{id}/equipos`), pruebas PHPUnit (`AsignacionPlantelServiceTest`) y colección Postman (`FichApp_Planteles_CuerpoTecnico.postman_collection.json`).
+    - [x] Frontend: `plantelService.js`, `usePlanteles.js`, `PlantelesScreen.js` (`ListCrudScreen` con sub-pestañas Jugadores y Cuerpo Técnico, selectores de equipo/temporada, validaciones de dorsal alfanumérico y posición), ruta `'planteles'` en `AppNavigator.js`, acceso administrativo en `DashboardScreen.js` y conexión real del Dashboard del Entrenador vía `/api/v1/mis-equipos` en `useDashboard.js` y `DashboardScreen.js`.
 - [ ] **Fase 4: Backend & Frontend — Módulo de Operación en Cancha (Asistencia Offline-First)**
   - [ ] RF-ASI-01 a RF-ASI-03 (Sesiones de práctica, pase de lista y sincronización SQLite <-> PostgreSQL).
 - [ ] **Fase 5: Backend & Frontend — Módulo Financiero y Cobranzas (Multi-moneda USD/VES)**
