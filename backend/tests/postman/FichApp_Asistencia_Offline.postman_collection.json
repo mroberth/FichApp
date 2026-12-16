@@ -1,0 +1,105 @@
+{
+  "info": {
+    "name": "FichApp - Fase 4: Asistencia Offline-First",
+    "description": "Colección de integración para sesiones de asistencia, pase de lista y sincronización idempotente en lote (RF-ASI-01 a RF-ASI-03).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "id_equipo", "value": "" },
+    { "key": "id_temporada", "value": "" },
+    { "key": "id_jugador", "value": "" },
+    { "key": "id_sesion", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Listar Sesiones de Asistencia",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/asistencias/sesiones?id_equipo={{id_equipo}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "asistencias", "sesiones"],
+          "query": [
+            { "key": "id_equipo", "value": "{{id_equipo}}" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Abrir Sesión de Asistencia (Online)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_equipo\": \"{{id_equipo}}\",\n  \"id_temporada\": \"{{id_temporada}}\",\n  \"fecha\": \"2026-12-02\",\n  \"hora_inicio\": \"16:00\",\n  \"lugar\": \"Cancha Principal\",\n  \"observaciones\": \"Entrenamiento táctico\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/asistencias/sesiones",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "asistencias", "sesiones"]
+        }
+      }
+    },
+    {
+      "name": "3. Registrar Pase de Lista",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registros\": [\n    {\n      \"id_jugador\": \"{{id_jugador}}\",\n      \"estado_asistencia\": \"asistio\",\n      \"observaciones\": null\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/asistencias/sesiones/{{id_sesion}}/registros",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "asistencias", "sesiones", "{{id_sesion}}", "registros"]
+        }
+      }
+    },
+    {
+      "name": "4. Detalle de Sesión",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/asistencias/sesiones/{{id_sesion}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "asistencias", "sesiones", "{{id_sesion}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Sincronizar Lote Offline-First (Idempotente)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sesiones\": [\n    {\n      \"id\": \"88888888-8888-4888-8888-888888888888\",\n      \"id_equipo\": \"{{id_equipo}}\",\n      \"id_temporada\": \"{{id_temporada}}\",\n      \"fecha\": \"2026-12-03\",\n      \"hora_inicio\": \"17:00\",\n      \"lugar\": \"Cancha Alterna\",\n      \"observaciones\": \"Sincronizada desde SQLite\",\n      \"registros\": [\n        {\n          \"id\": \"99999999-9999-4999-8999-999999999999\",\n          \"id_jugador\": \"{{id_jugador}}\",\n          \"estado_asistencia\": \"justificado\",\n          \"observaciones\": \"Permiso escolar\"\n        }\n      ]\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/asistencias/sincronizar",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "asistencias", "sincronizar"]
+        }
+      }
+    }
+  ]
+}

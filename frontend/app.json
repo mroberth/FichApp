@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "FichApp",
+    "slug": "fichapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "fichapp",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/fichapp-sin-fondo.png",
+    "splash": {
+      "image": "./assets/fichapp-sin-fondo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8F9FA"
+    },
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/fichapp-sin-fondo.png",
+        "backgroundColor": "#F8F9FA"
+      },
+      "package": "com.dmrstack.fichapp"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/fichapp-sin-fondo.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-splash-screen"
+    ]
+  }
+}

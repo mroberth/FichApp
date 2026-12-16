@@ -1,0 +1,314 @@
+{
+  "info": {
+    "_postman_id": "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e",
+    "name": "FichApp — Fase 3: Submódulo 3.3 - Representantes y Vínculos Familiares",
+    "description": "Colección de integración para RF-DEP-04 (Gestión de representantes, verificación de disponibilidad para reutilización familiar, búsqueda por documento y vínculos N:M jugador_representante).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "representante_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jugador_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y token emitido', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.token).to.be.a('string');",
+              "    pm.collectionVariables.set('token', jsonData.datos.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"admin\",\n  \"clave\": \"Admin1234*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Verificar Disponibilidad de Cédula (Disponible)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes/disponibilidad?tipo_cedula=V&cedula=15444333",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes", "disponibilidad"],
+          "query": [
+            { "key": "tipo_cedula", "value": "V" },
+            { "key": "cedula", "value": "15444333" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Crear Representante",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y representante creado', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.collectionVariables.set('representante_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"María Elena\",\n  \"apellido\": \"Rodríguez\",\n  \"tipo_cedula\": \"V\",\n  \"cedula\": \"15444333\",\n  \"telefono\": \"04141234567\",\n  \"correo\": \"maria.rodriguez@ejemplo.com\",\n  \"direccion\": \"Av. Lara, Barquisimeto\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes"]
+        }
+      }
+    },
+    {
+      "name": "4. Listar Representantes (con búsqueda)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes?q=Rodríguez&estado=activo",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes"],
+          "query": [
+            { "key": "q", "value": "Rodríguez" },
+            { "key": "estado", "value": "activo" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Buscar Representante por Documento",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes/buscar-documento?tipo_cedula=V&cedula=15444333",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes", "buscar-documento"],
+          "query": [
+            { "key": "tipo_cedula", "value": "V" },
+            { "key": "cedula", "value": "15444333" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Obtener Detalle de Representante",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes/{{representante_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes", "{{representante_id}}"]
+        }
+      }
+    },
+    {
+      "name": "7. Actualizar Representante",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"María Elena\",\n  \"apellido\": \"Rodríguez Pérez\",\n  \"tipo_cedula\": \"V\",\n  \"cedula\": \"15444333\",\n  \"telefono\": \"04247654321\",\n  \"correo\": \"maria.rodriguez@ejemplo.com\",\n  \"direccion\": \"Urb. Del Este, Barquisimeto\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes/{{representante_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes", "{{representante_id}}"]
+        }
+      }
+    },
+    {
+      "name": "8. Obtener Primer Atleta para Vínculo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Obtiene jugador_id si existe', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    if (jsonData.datos.jugadores && jsonData.datos.jugadores.length > 0) {",
+              "        pm.collectionVariables.set('jugador_id', jsonData.datos.jugadores[0].id);",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores?limite=5",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"],
+          "query": [
+            { "key": "limite", "value": "5" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. Vincular Representante a Atleta",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_representante\": \"{{representante_id}}\",\n  \"parentesco\": \"madre\",\n  \"es_contacto_principal\": true\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/representantes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "representantes"]
+        }
+      }
+    },
+    {
+      "name": "10. Listar Representantes de un Atleta",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/representantes",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "representantes"]
+        }
+      }
+    },
+    {
+      "name": "11. Actualizar Vínculo Familiar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parentesco\": \"tutor_legal\",\n  \"es_contacto_principal\": true\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/representantes/{{representante_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "representantes", "{{representante_id}}"]
+        }
+      }
+    },
+    {
+      "name": "12. Desvincular Representante de Atleta",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/representantes/{{representante_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "representantes", "{{representante_id}}"]
+        }
+      }
+    },
+    {
+      "name": "13. Cambiar Estado de Representante (Inactivar)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"inactivo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/representantes/{{representante_id}}/estado",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "representantes", "{{representante_id}}", "estado"]
+        }
+      }
+    }
+  ]
+}

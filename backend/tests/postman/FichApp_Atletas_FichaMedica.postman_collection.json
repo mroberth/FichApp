@@ -1,0 +1,655 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "name": "FichApp — Fase 3: Submódulo 3.2 - Atletas y Ficha Médica",
+    "description": "Colección de integración para RF-DEP-02 (Inscripción de atletas con cédula opcional) y RF-DEP-03 (Ficha médica satélite UPSERT) con verificación asíncrona de disponibilidad y borrado lógico.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jugador_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jugador_infantil_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y token emitido', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.token).to.be.a('string');",
+              "    pm.collectionVariables.set('token', jsonData.datos.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"admin\",\n  \"clave\": \"Admin1234*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Listar Atletas (Inicial)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y listado obtenido', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.jugadores).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores?limite=10&offset=0",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"],
+          "query": [
+            {
+              "key": "limite",
+              "value": "10"
+            },
+            {
+              "key": "offset",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Verificar Disponibilidad de Cédula (Disponible)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y cédula libre', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.disponible).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/disponibilidad?tipo_cedula=V&cedula=32111222",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "disponibilidad"],
+          "query": [
+            {
+              "key": "tipo_cedula",
+              "value": "V"
+            },
+            {
+              "key": "cedula",
+              "value": "32111222"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Crear Atleta Infantil (Sin Cédula - RF-DEP-02)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y atleta creado sin cédula', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.cedula).to.be.null;",
+              "    pm.collectionVariables.set('jugador_infantil_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Santiago\",\n  \"apellido\": \"Morales\",\n  \"fecha_nacimiento\": \"2018-06-15\",\n  \"genero\": \"M\",\n  \"estado\": \"activo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "5. Crear Atleta con Cédula y Ficha Médica (RF-DEP-02 & RF-DEP-03)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y atleta con ficha satélite creado', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.be.a('string');",
+              "    pm.expect(jsonData.datos.cedula).to.eql('32111222');",
+              "    pm.expect(jsonData.datos.tiene_ficha_medica).to.be.true;",
+              "    pm.collectionVariables.set('jugador_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Gabriel\",\n  \"apellido\": \"Torres\",\n  \"fecha_nacimiento\": \"2012-04-20\",\n  \"tipo_cedula\": \"V\",\n  \"cedula\": \"32111222\",\n  \"genero\": \"M\",\n  \"estado\": \"activo\",\n  \"ficha_medica\": {\n    \"grupo_sanguineo\": \"O+\",\n    \"alergias\": \"Polvo y polen\",\n    \"condicion_medica\": null,\n    \"contacto_emergencia\": \"Elena Torres\",\n    \"numero_emergencia\": \"04145558899\",\n    \"fecha_certificado_medico\": \"2026-01-15\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "6. Verificar Disponibilidad de Cédula (Ocupada)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y cédula ocupada', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.disponible).to.be.false;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/disponibilidad?tipo_cedula=V&cedula=32111222",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "disponibilidad"],
+          "query": [
+            {
+              "key": "tipo_cedula",
+              "value": "V"
+            },
+            {
+              "key": "cedula",
+              "value": "32111222"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. Intentar Crear Atleta con Cédula Duplicada (Conflicto 409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 por conflicto de cédula', function () {",
+              "    pm.response.to.have.status(409);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('CONFLICTO_REGISTRO');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Otro\",\n  \"apellido\": \"Jugador\",\n  \"fecha_nacimiento\": \"2013-01-10\",\n  \"tipo_cedula\": \"V\",\n  \"cedula\": \"32111222\",\n  \"genero\": \"M\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "8. Obtener Atleta por ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y datos completos del atleta', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.id).to.eql(pm.collectionVariables.get('jugador_id'));",
+              "    pm.expect(jsonData.datos.tiene_ficha_medica).to.be.true;",
+              "    pm.expect(jsonData.datos.ficha_medica.grupo_sanguineo).to.eql('O+');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "9. Actualizar Atleta",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y atleta actualizado', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.nombre).to.eql('Gabriel Alejandro');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Gabriel Alejandro\",\n  \"apellido\": \"Torres\",\n  \"fecha_nacimiento\": \"2012-04-20\",\n  \"tipo_cedula\": \"V\",\n  \"cedula\": \"32111222\",\n  \"genero\": \"M\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "10. Guardar Ficha Médica Satélite (UPSERT - RF-DEP-03)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y ficha médica guardada vía UPSERT', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.grupo_sanguineo).to.eql('A+');",
+              "    pm.expect(jsonData.datos.contacto_emergencia).to.eql('Mariana Morales');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"grupo_sanguineo\": \"A+\",\n  \"alergias\": \"Ninguna\",\n  \"condicion_medica\": \"Apta para alta competencia\",\n  \"contacto_emergencia\": \"Mariana Morales\",\n  \"numero_emergencia\": \"04245551122\",\n  \"fecha_certificado_medico\": \"2026-02-10\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_infantil_id}}/ficha-medica",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_infantil_id}}", "ficha-medica"]
+        }
+      }
+    },
+    {
+      "name": "11. Obtener Ficha Médica Satélite",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y ficha médica consultada', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.grupo_sanguineo).to.eql('A+');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_infantil_id}}/ficha-medica",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_infantil_id}}", "ficha-medica"]
+        }
+      }
+    },
+    {
+      "name": "12. Cambiar Estado del Atleta",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y estado cambiado a inactivo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.estado).to.eql('inactivo');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"inactivo\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/estado",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "estado"]
+        }
+      }
+    },
+    {
+      "name": "13. Eliminar Atleta (Borrado Lógico)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y atleta retirado lógicamente', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "14. Verificar Atleta Eliminado ya no es accesible",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 404 para atleta retirado lógicamente', function () {",
+              "    pm.response.to.have.status(404);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "    pm.expect(jsonData.error.codigo).to.eql('RECURSO_NO_ENCONTRADO');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}"]
+        }
+      }
+    }
+  ]
+}

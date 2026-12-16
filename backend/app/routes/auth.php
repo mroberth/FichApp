@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Router;
+use App\Middlewares\AuthMiddleware;
+
+Router::grupo('/api/v1/auth', [], function () {
+    Router::post('/login', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\login($peticion);
+    });
+
+    Router::post('/logout', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\logout($peticion);
+    }, [AuthMiddleware::class]);
+
+    Router::get('/perfil', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\perfil($peticion);
+    }, [AuthMiddleware::class]);
+});

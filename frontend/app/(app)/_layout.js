@@ -1,0 +1,90 @@
+import React, { useMemo } from 'react';
+import { Tabs, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import {
+  ClipboardCheck,
+  Home,
+  SlidersHorizontal,
+  Trophy,
+  User,
+  Wallet,
+} from 'lucide-react-native';
+import { BottomNavBar } from '../../src/shared/components/BottomNavBar';
+import { useTheme } from '../../src/shared/theme/ThemeContext';
+import { useAuth } from '../../src/features/auth/context/AuthContext';
+
+const MAPA_PADRES_RUTA = {
+  personal: 'gestion',
+  estructura: 'deportivo',
+};
+
+export default function AppTabsLayout() {
+  const { colors, esOscuro } = useTheme();
+  const { usuario } = useAuth();
+  const segments = useSegments();
+
+  const esAdmin = usuario?.rol === 'administrador' || usuario?.rol === 'superadmin';
+  const ultimoSegmento = segments[segments.length - 1];
+  const enDashboardHero = !ultimoSegmento || ultimoSegmento === '(app)' || ultimoSegmento === 'index';
+
+  const destinos = useMemo(() => {
+    if (esAdmin) {
+      return [
+        { ruta: 'index', href: '/(app)', etiqueta: 'Inicio', Icono: Home },
+        { ruta: 'deportivo', href: '/(app)/deportivo', etiqueta: 'Deportivo', Icono: Trophy },
+        { ruta: 'finanzas', href: '/(app)/finanzas', etiqueta: 'Finanzas', Icono: Wallet },
+        { ruta: 'gestion', href: '/(app)/gestion', etiqueta: 'Gestión', Icono: SlidersHorizontal },
+        { ruta: 'perfil', href: '/(app)/perfil', etiqueta: 'Perfil', Icono: User },
+      ];
+    }
+
+    return [
+      { ruta: 'index', href: '/(app)', etiqueta: 'Inicio', Icono: Home },
+      { ruta: 'deportivo', href: '/(app)/deportivo', etiqueta: 'Planteles', Icono: Trophy },
+      { ruta: 'asistencia', href: '/(app)/asistencia', etiqueta: 'Asistencia', Icono: ClipboardCheck },
+      { ruta: 'perfil', href: '/(app)/perfil', etiqueta: 'Perfil', Icono: User },
+    ];
+  }, [esAdmin]);
+
+  return (
+    <>
+      <StatusBar style={enDashboardHero || esOscuro ? 'light' : 'dark'} />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: colors.bgCanvas },
+        }}
+        tabBar={(props) => (
+          <BottomNavBar {...props} destinos={destinos} mapaPadres={MAPA_PADRES_RUTA} />
+        )}
+      >
+        <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
+        <Tabs.Screen
+          name="deportivo"
+          options={{ title: esAdmin ? 'Deportivo' : 'Planteles' }}
+        />
+        <Tabs.Screen
+          name="estructura"
+          options={{ title: 'Estructura', href: null }}
+        />
+        <Tabs.Screen
+          name="finanzas"
+          options={{ title: 'Finanzas', href: esAdmin ? undefined : null }}
+        />
+        <Tabs.Screen
+          name="gestion"
+          options={{ title: 'Gestión', href: esAdmin ? undefined : null }}
+        />
+        <Tabs.Screen
+          name="personal"
+          options={{ title: 'Personal', href: null }}
+        />
+        <Tabs.Screen
+          name="asistencia"
+          options={{ title: 'Asistencia', href: esAdmin ? null : undefined }}
+        />
+        <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
+      </Tabs>
+    </>
+  );
+}

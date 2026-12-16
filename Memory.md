@@ -1,0 +1,90 @@
+# 🧠 Memory.md — Decisiones Cerradas, Estado del Plan y Preferencias
+
+Este documento registra los acuerdos técnicos definitivos y el progreso actual del proyecto. **No reabrir debates sobre puntos aquí cerrados.**
+
+---
+
+## 1. Decisiones Técnicas Cerradas (Inmutables)
+
+1. **Convención de Base de Datos:**
+   - Base de datos en PostgreSQL 16+ con esquemas `seguridad` y `negocio`.
+   - Nombres de tablas en **singular** (`usuario`, `jugador`, `pago`).
+   - Claves foráneas obligatoriamente con prefijo `id_` (`id_academia`, `id_usuario`, `id_jugador`).
+   - El timestamp `actualizado_en` se maneja exclusivamente por trigger interno de BD (`seguridad.actualizar_timestamp()`).
+
+2. **Manejo de Rate Limit:**
+   - El `RateLimitMiddleware` opera como middleware **global por método HTTP** (GET más permisivo, WRITE más estricto).
+   - El `RateLimitService` se inyecta en el servicio de negocio únicamente para operaciones reactivas específicas (como registrar intentos fallidos de contraseña en `AuthService`).
+
+3. **Cero ORM y Controladores sin Clases:**
+   - Los controladores en `app/Controllers/` son archivos PHP con funciones directas despachadoras; no se instancian clases de controlador.
+   - Todo acceso a datos se hace a través de consultas SQL preparadas con PDO nativo dentro de clases en `app/Repositories/`.
+
+4. **Reglas de Dominio Deportivo y Financiero:**
+   - La ficha médica es una relación 1:0..1 (`negocio.ficha_medica`) independiente de la tabla `negocio.jugador`.
+   - Los dorsales son `VARCHAR(5)` para soportar casos como `10` y `10B`.
+   - Las deudas no tienen columna de saldo estático; se leen desde la vista contable `negocio.v_estado_obligacion`.
+   - El saldo a favor es un Libro Mayor (`negocio.movimiento_saldo_favor`), nunca un método de pago.
+   - El pronto-pago es opcional por academia (`aplica_pronto_pago`) y soporta abonos fraccionados.
+
+5. **Reglas de Interfaz Móvil y Ergonomía (Frontend):**
+   - Validación asíncrona reactiva: Debounce (400ms) contra `/api/v1/usuarios/disponibilidad` para unicidad en tiempo real (cédula, usuario, correo y teléfono).
+   - Teléfonos en Venezuela: Manejo obligatorio de prefijos oficiales (`0412`, `0414`, `0424`, `0416`, `0426`) + 7 dígitos numéricos de abonado (11 dígitos totales).
+   - Longitud de datos personales: `nombre` y `apellido` limitados estrictamente a 50 caracteres alfabéticos (`sanitizarSoloTexto`).
+   - Regla universal de contador en inputs: Todos los inputs de texto y numéricos muestran obligatoriamente el conteo de caracteres y límite (`longitud/limite`), activo por defecto (`mostrarContador = true`) en `Input.js`.
+   - Ergonomía táctil en Android: `BottomNavBar` flotante con `useSafeAreaInsets()`, pestaña activa ovalada (`borderRadius: 20`, `overflow: 'hidden'`), y botón flotante (+) en `bottom: 112`.
+   - Confirmación y notificaciones institucionales: Cero alertas nativas del sistema (`Alert.alert`); uso exclusivo de `ConfirmBottomSheet` para acciones destructivas/cambios de estado y `Toast` flotante para retroalimentación.
+   - Selectores desplegables ergonómicos: Uso del componente reutilizable `Select.js` para tipos de documento (`V`, `E`, `P`, `J`) y prefijos de telefonía móvil (`0412`, `0414`, `0424`, `0416`, `0426`) en sustitución de botones segmentados o scrolls horizontales recortados, optimizando el espacio en pantalla.
+   - Estrategia anti-sobrecarga de red y caché en memoria: Caché gestionada con **TanStack Query** (`staleTime: 60s`, sin reintentos en `4xx`), auto-invalidación en mutaciones, `queryClient.clear()` en cierre/expiración de sesión y filtrado local en custom hooks (`useUsuarios`) para prevenir bloqueos por Rate Limit (HTTP 429).
+
+6. **Arquitectura Estructural y Estandarización UI/UX (Frontend v2):**
+   - **4 Arquetipos cerrados:** Toda pantalla nueva o refactorizada debe seguir uno de estos moldes: `HubScreen`, `ListCrudScreen`, `DetailScreen` o `QuickActionScreen`.
+   - **Bloques estructurales obligatorios (`src/shared/components/`):** Toda pantalla se ensambla componiendo `ScreenHeader` (`hero` | `compact`), `SearchFilterBar`, `DataCard`, `MetricCard`, `Badge`, `FloatingActionButton`, `FormModal`, `Select`, `ToggleCheck`, `StateView`, `ConfirmBottomSheet`, `Toast`, `BrandLogo`, `Input`, `Button`, `BottomNavBar` e íconos **`lucide-react-native`** (trazo `1.75px`). Prohibido reescribir `<Modal>`, `<Svg>`, tarjetas o estados vacíos dentro de `src/features/*/screens/`.
+   - **Densidad y acciones de `DataCard`:** Estructura de 3 zonas con máximo 2 datos clave visibles y máximo **2 botones** en el pie. Toda 3ra acción secundaria (como Activar/Inactivar) vive tocando el `Badge` de estado o dentro del `FormModal` de edición.
+   - **Identidad visual FichApp sobre esqueleto DMR Stack:** Base neutra DMR Stack (`#F8F9FA`, `#FFFFFF`, `#E2E8F0`, texto `#0A1136`), tipografía `Plus Jakarta Sans` + `JetBrains Mono` con `tabular-nums`, radios móviles (`sheet: 28`), sombras teñidas con `#0A1136`, firma `by DMR Stack` en pie de `Perfil` (y pie personalizado DMR Stack en `LoginScreen`); paleta de marca propia **Azul Estadio** (`heroBg: #102A63`, `brandPrimary: #14357A`, `brandPrimaryDark: #102A63`, `brandInteractive: #008BA5`, `brandAccent: #26D3B4`, `brandPrimarySoft: #E8F2FC`) con logo oficial `frontend/assets/fichapp-sin-fondo.png` (y variante `fichapp-logo-oscuro.png` para fondo oscuro).
+   - **Arquitectura Frontend definitiva (Reinicio limpio Expo SDK 58):** **Feature-Based** (`src/features/<modulo>/` con `services/`, `validators/`, `hooks/`, `context/`, `components/`, `screens/` + `src/shared/` para `theme/`, `api/`, `storage/`, `components/`), enrutamiento por archivos con **Expo Router (`app/`)**, caché y estado de servidor con **TanStack Query (`@tanstack/react-query`)** y estado global de cliente en **React Context** (`ThemeContext`, `AuthContext`). JavaScript puro (`.js`), cero TypeScript.
+   - **Validación del Login (`src/features/auth/validators/loginValidator.js`):** `nombre_usuario` entre `3` y `20` caracteres sin espacios; `clave` entre `8` y `32` caracteres sin espacios con mayúscula, minúscula, número y carácter especial. Además, `LoginScreen` soporta **"Recordar mi usuario"** (`sessionStorage`) + autocompletado nativo (`importantForAutofill="yes"`, `autoComplete="current-password"`).
+   - **Cabeceras (`ScreenHeader`):** `variante="hero"` (`heroBg: #102A63`) exclusiva de `DashboardScreen` (con `numberOfLines={2}` y `adjustsFontSizeToFit` para nombres largos); `variante="compact"` neutra (`bgSurface`, borde `borderSubtle`, `SHADOWS.sm`, botón Volver circular o `indicadorMarca` vertical en `brandInteractive` para Hubs raíz), con `StatusBar` sincronizado en `app/(app)/_layout.js`.
+   - **Creación única:** Cuando una pantalla usa `FloatingActionButton` (`brandAccent: #26D3B4` con ícono `textOnAccent: #0A1136` y `SHADOWS.floating`), quedan prohibidos los botones `+ Nuevo` duplicados en el cuerpo o cabecera.
+   - **Cero valores literales y contrato único en español:** Prohibido usar colores hexadecimales, `rgba(...)` o estilos de sombra fuera de `src/shared/theme/tokens.js` (consumido con `useTheme()`). Todos los componentes comparten un contrato único de props en español (`etiqueta`, `valor`, `titulo`, `variante`, `onCerrar`, etc.).
+   - **Validación en tiempo real y reglas visibles en inputs:** Todo `Input` de formulario muestra su `regla` y valida en cada cambio (`onChangeText`), desplegando errores al instante y bloqueando el botón de guardado en `FormModal` mientras existan campos inválidos o verificaciones en curso.
+   - **Edición completa de personal (`PUT /api/v1/usuarios/{id}`):** El administrador puede editar también `tipo_cedula`, `cedula` y `nombre_usuario` (validado en backend con `ActualizarUsuarioDTO` y `UsuarioService`, verificando unicidad por academia y auditando el cambio).
+   - **Reglas de inscripción de atletas (`negocio.jugador`):** Edad permitida de 3 a 80 años cumplidos y prohibición estricta de duplicar cédulas contra otros atletas (`negocio.jugador`) o contra personal de la academia (`seguridad.usuario`).
+   - **Aislamiento de Dashboard por rol (`useDashboard.js`):** El rol `entrenador` nunca invoca rutas protegidas con `AdminMiddleware` (como `/api/v1/usuarios`) ni visualiza métricas financieras o de nómina; los módulos futuros (ej. Fase 5) se reservan con estado neutro (`Pendiente` / `Fase 5`) sin montos ficticios (`$0.00`).
+   - **Navegación definitiva por Dominios de Negocio (Hub & Spoke):** La `BottomNavBar` (`app/(app)/_layout.js`) queda congelada por dominios para escalar a Fase 4 y Fase 5 sin agregar nuevas pestañas raíz:
+     - **Administrador / Superadmin de academia (5 pestañas raíz):** `Inicio` (`index`), `Deportivo` (`deportivo` $\rightarrow$ Estructura del Club, Planteles y Cuerpo Técnico, Atletas y Ficha Médica, Representantes y Familias), `Finanzas` (`finanzas` $\rightarrow$ Fase 5), `Gestión` (`gestion` $\rightarrow$ Personal y Accesos, Asistencia Global Fase 4, Auditoría) y `Perfil` (`perfil`).
+     - **Entrenador (4 pestañas raíz):** `Inicio` (`index`), `Planteles` (`deportivo` $\rightarrow$ consulta de sus equipos asignados, dorsales y ficha médica de emergencia), `Asistencia` (`asistencia` $\rightarrow$ Fase 4 Offline-First) y `Perfil` (`perfil`).
+     - Al entrar desde un Hub (`deportivo` o `gestion`) a una sub-pantalla (*spoke*, ej. `personal`), `BottomNavBar` conserva resaltada la pestaña padre mediante `mapaPadres` y `ScreenHeader` (`onVolver`) retorna al Hub padre.
+
+---
+
+## 2. Estado del Plan de Trabajo
+
+- [x] **Fase 0: Base de Datos**
+  - [x] Esquema relacional desplegado en local (`fichapp_db`, esquemas `seguridad` y `negocio`).
+  - [x] Especificación de Requisitos Funcionales (`docs/Requisitos_funcionales.md`).
+  - [x] Especificación de Requisitos No Funcionales (`docs/Requisitos_no_funcionales.md`).
+- [x] **Fases 1, 2 y 3 — Backend PHP 8.5 (COMPLETADO hasta Módulo Deportivo)**
+  - [x] Core, Middlewares, Autenticación (`/api/v1/auth/...`) y Auditoría (`seguridad`).
+  - [x] Personal / Usuarios (`/api/v1/usuarios/...`, incluyendo edición de `tipo_cedula`, `cedula` y `nombre_usuario` en `ActualizarUsuarioDTO` + `UsuarioService`).
+  - [x] Estructura Base del Club (`/api/v1/temporadas`, `/api/v1/categorias`, `/api/v1/equipos`).
+  - [x] Atletas y Ficha Médica (`/api/v1/jugadores/...`).
+  - [x] Representantes y Vínculos Familiares (`/api/v1/representantes/...`, `/api/v1/jugadores/{id}/representantes`).
+  - [x] Planteles y Cuerpo Técnico (`/api/v1/equipos/{id}/jugadores`, `/cuerpo-tecnico`, `/api/v1/mis-equipos`).
+  - [x] Pruebas unitarias PHPUnit y colecciones Postman en `backend/tests/`.
+- [ ] **Reconstrucción Frontend v2 (Expo SDK 58 · Feature-Based + Expo Router + TanStack Query)**
+  *(Nota: el frontend anterior v1 fue reemplazado por esta arquitectura limpia; los módulos de Estructura, Atletas, Representantes y Planteles tienen su backend listo, pero su UI v2 aún está pendiente en `frontend/`.)*
+  - [x] **Módulo 0 — Base y Configuración:** `package.json`, `app.json`, `tokens.js` (Azul Estadio + DMR Stack), `ThemeContext`, `sessionStorage`, `httpClient`, `queryClient`, `BrandLogo`, `Input`, `Button`, `Toast`, `Badge`, `MetricCard`, `ScreenHeader`, `StateView`, `ConfirmBottomSheet`, `BottomNavBar`, `Select`, `SearchFilterBar`, `DataCard`, `FloatingActionButton`, `FormModal`, `ToggleCheck`.
+  - [x] **Módulo 1 — Autenticación (`src/features/auth/`):** `authService`, `loginValidator` (3–20 usuario, 8–32 clave compleja), `AuthContext`, `useLoginForm`, `LoginScreen` (Hero Split `#102A63` + logo oficial sin fondo + *"Recordar mi usuario"* + autofill nativo) y guard de sesión en `app/_layout.js`.
+  - [x] **Módulo 2 — Navegación por Rol (`BottomNavBar` con Hub & Spoke) y Dashboard (`Inicio` Admin y Entrenador, nombre + apellido adaptativo).**
+  - [x] **Módulo 3 — Gestión · Personal y Accesos (`src/features/usuarios/`):** `usuarioService`, `usuarioValidator`, `useUsuarios`, `UsuarioFormModal` (edición completa incl. cédula y usuario, debounce 400ms contra `/disponibilidad`, prefijos VE), `PersonalScreen` (`ListCrudScreen`) y Hub `Gestión`.
+  - [ ] **Módulo 4 — Hub Deportivo (`frontend/`):**
+    - [x] **4.1:** Hub Deportivo (Admin y vista Planteles Entrenador) + Estructura del Club (Temporadas, Categorías Campo/Sala y Equipos) en `src/features/deportivo/` y rutas `deportivo` / `estructura` *(flujo base validado; revisión exhaustiva de validaciones pendiente)*.
+    - [ ] **4.2:** Atletas y Ficha Médica satélite (`UPSERT`).
+    - [ ] **4.3:** Representantes y Vínculos Familiares N:M.
+    - [ ] **4.4:** Conformación de Planteles (Base/Refuerzos/Dorsales `10B`) y Cuerpo Técnico.
+  - [ ] **Módulo 5 — Backoffice SaaS (`superadmin`, gestión global de academias — fase final).**
+- [ ] **Fase 4: Backend & Frontend — Módulo de Operación en Cancha (Asistencia Offline-First)**
+  - [ ] RF-ASI-01 a RF-ASI-03 (Sesiones de práctica, pase de lista y sincronización SQLite <-> PostgreSQL).
+- [ ] **Fase 5: Backend & Frontend — Módulo Financiero y Cobranzas (Multi-moneda USD/VES)**
+  - [ ] RF-COB-01 a RF-COB-06 (Obligaciones, Tasa BCV, Cobros compuestos, Libro mayor de saldo a favor e inmutabilidad).

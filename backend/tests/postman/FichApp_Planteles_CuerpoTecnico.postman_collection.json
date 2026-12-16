@@ -1,0 +1,429 @@
+{
+  "info": {
+    "_postman_id": "c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f",
+    "name": "FichApp — Fase 3: Submódulo 3.4 - Planteles y Cuerpo Técnico",
+    "description": "Colección de integración para RF-DEP-05 (Conformación de planteles, equipo base único por temporada, refuerzos y dorsales) y RF-DEP-06 (Asignación de cuerpo técnico y vista de equipos del entrenador).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "token_admin", "value": "", "type": "string" },
+    { "key": "token_entrenador", "value": "", "type": "string" },
+    { "key": "temporada_id", "value": "", "type": "string" },
+    { "key": "equipo_id", "value": "", "type": "string" },
+    { "key": "equipo_refuerzo_id", "value": "", "type": "string" },
+    { "key": "jugador_id", "value": "", "type": "string" },
+    { "key": "entrenador_id", "value": "", "type": "string" },
+    { "key": "asignacion_jugador_id", "value": "", "type": "string" },
+    { "key": "asignacion_refuerzo_id", "value": "", "type": "string" },
+    { "key": "asignacion_entrenador_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 y token_admin emitido', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.collectionVariables.set('token_admin', jsonData.datos.token);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"admin\",\n  \"clave\": \"Admin1234*\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Obtener Equipos Disponibles",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Obtiene equipos de prueba', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    if (Array.isArray(jsonData.datos) && jsonData.datos.length > 0) {",
+              "        pm.collectionVariables.set('equipo_id', jsonData.datos[0].id);",
+              "        if (jsonData.datos.length > 1) {",
+              "            pm.collectionVariables.set('equipo_refuerzo_id', jsonData.datos[1].id);",
+              "        }",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos?estado=activo",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos"],
+          "query": [{ "key": "estado", "value": "activo" }]
+        }
+      }
+    },
+    {
+      "name": "3. Obtener Atleta Activo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Obtiene jugador_id activo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    if (jsonData.datos.jugadores && jsonData.datos.jugadores.length > 0) {",
+              "        pm.collectionVariables.set('jugador_id', jsonData.datos.jugadores[0].id);",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores?estado=activo&limite=5",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores"],
+          "query": [
+            { "key": "estado", "value": "activo" },
+            { "key": "limite", "value": "5" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Obtener Entrenador Activo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Obtiene entrenador_id activo', function () {",
+              "    pm.response.to.have.status(200);",
+              "    var jsonData = pm.response.json();",
+              "    if (Array.isArray(jsonData.datos) && jsonData.datos.length > 0) {",
+              "        pm.collectionVariables.set('entrenador_id', jsonData.datos[0].id);",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/usuarios?rol=entrenador&estado=activo",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "usuarios"],
+          "query": [
+            { "key": "rol", "value": "entrenador" },
+            { "key": "estado", "value": "activo" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Asignar Atleta como Equipo Base (RF-DEP-05)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y asignación base creada', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.tipo_asignacion).to.eql('base');",
+              "    pm.collectionVariables.set('asignacion_jugador_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_jugador\": \"{{jugador_id}}\",\n  \"tipo_asignacion\": \"base\",\n  \"dorsal\": \"10\",\n  \"posicion\": \"Mediocampista\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "6. Rechazar Segundo Equipo Base (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 por regla de único equipo base por temporada', function () {",
+              "    pm.response.to.have.status(409);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.false;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_jugador\": \"{{jugador_id}}\",\n  \"tipo_asignacion\": \"base\",\n  \"dorsal\": \"7\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_refuerzo_id}}/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_refuerzo_id}}", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "7. Asignar Atleta como Refuerzo con Dorsal 10B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y refuerzo con dorsal 10B', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.expect(jsonData.datos.dorsal).to.eql('10B');",
+              "    pm.collectionVariables.set('asignacion_refuerzo_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_jugador\": \"{{jugador_id}}\",\n  \"tipo_asignacion\": \"refuerzo\",\n  \"dorsal\": \"10b\",\n  \"posicion\": \"Delantero\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_refuerzo_id}}/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_refuerzo_id}}", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "8. Listar Plantel de un Equipo",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/jugadores",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "jugadores"]
+        }
+      }
+    },
+    {
+      "name": "9. Consultar Equipos de un Atleta (Base + Refuerzos)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/jugadores/{{jugador_id}}/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "jugadores", "{{jugador_id}}", "equipos"]
+        }
+      }
+    },
+    {
+      "name": "10. Actualizar Dorsal y Posición del Atleta",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dorsal\": \"8\",\n  \"posicion\": \"Volante Mixto\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/jugadores/{{asignacion_jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "jugadores", "{{asignacion_jugador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "11. Asignar Entrenador Principal al Cuerpo Técnico (RF-DEP-06)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 y cuerpo técnico asignado', function () {",
+              "    pm.response.to.have.status(201);",
+              "    var jsonData = pm.response.json();",
+              "    pm.expect(jsonData.exito).to.be.true;",
+              "    pm.collectionVariables.set('asignacion_entrenador_id', jsonData.datos.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_usuario\": \"{{entrenador_id}}\",\n  \"rol_cuerpo_tecnico\": \"principal\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/cuerpo-tecnico",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "cuerpo-tecnico"]
+        }
+      }
+    },
+    {
+      "name": "12. Listar Cuerpo Técnico del Equipo",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/cuerpo-tecnico",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "cuerpo-tecnico"]
+        }
+      }
+    },
+    {
+      "name": "13. Consultar Equipos Asignados al Entrenador (con total_jugadores)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/entrenadores/{{entrenador_id}}/equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "entrenadores", "{{entrenador_id}}", "equipos"]
+        }
+      }
+    },
+    {
+      "name": "14. Actualizar Rol del Cuerpo Técnico",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rol_cuerpo_tecnico\": \"asistente\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/cuerpo-tecnico/{{asignacion_entrenador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "cuerpo-tecnico", "{{asignacion_entrenador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "15. Consultar Mis Equipos (Dashboard Entrenador)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_entrenador}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/mis-equipos",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "mis-equipos"]
+        }
+      }
+    },
+    {
+      "name": "16. Retirar Atleta Refuerzo del Plantel",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_refuerzo_id}}/jugadores/{{asignacion_refuerzo_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_refuerzo_id}}", "jugadores", "{{asignacion_refuerzo_id}}"]
+        }
+      }
+    },
+    {
+      "name": "17. Retirar Atleta Base del Plantel",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/jugadores/{{asignacion_jugador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "jugadores", "{{asignacion_jugador_id}}"]
+        }
+      }
+    },
+    {
+      "name": "18. Retirar Entrenador del Cuerpo Técnico",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": {
+          "raw": "{{base_url}}/api/v1/equipos/{{equipo_id}}/cuerpo-tecnico/{{asignacion_entrenador_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "equipos", "{{equipo_id}}", "cuerpo-tecnico", "{{asignacion_entrenador_id}}"]
+        }
+      }
+    }
+  ]
+}
