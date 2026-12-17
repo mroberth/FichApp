@@ -208,7 +208,7 @@ export function DatePicker({
     for (let a = anioMin; a <= anioMax; a += 1) {
       lista.push(a);
     }
-    return lista;
+    return anioMax <= anioActual ? lista.reverse() : lista;
   }, [minParsed, maxParsed]);
 
   const celdasDias = useMemo(() => {

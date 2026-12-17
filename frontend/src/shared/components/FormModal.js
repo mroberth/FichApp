@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -7,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +32,35 @@ export function FormModal({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: altoVentana } = useWindowDimensions();
+  const [alturaTeclado, setAlturaTeclado] = useState(0);
+
+  useEffect(() => {
+    if (!visible) {
+      setAlturaTeclado(0);
+      return undefined;
+    }
+
+    const eventoMostrar = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const eventoOcultar = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const subMostrar = Keyboard.addListener(eventoMostrar, (evento) => {
+      const alto = evento?.endCoordinates?.height || 0;
+      setAlturaTeclado(alto);
+    });
+    const subOcultar = Keyboard.addListener(eventoOcultar, () => setAlturaTeclado(0));
+
+    return () => {
+      subMostrar.remove();
+      subOcultar.remove();
+    };
+  }, [visible]);
+
+  const tecladoVisible = alturaTeclado > 0;
+  const paddingInferiorAndroid = Platform.OS === 'android' ? alturaTeclado : 0;
+  const altoMaximoHoja = tecladoVisible
+    ? Math.max(240, altoVentana - alturaTeclado - insets.top - SPACING.md)
+    : Math.round(altoVentana * 0.9);
 
   return (
     <Modal
@@ -40,11 +71,17 @@ export function FormModal({
       onRequestClose={guardando ? undefined : onCerrar}
     >
       <KeyboardAvoidingView
-        style={[styles.fondo, { backgroundColor: colors.overlay }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[
+          styles.fondo,
+          {
+            backgroundColor: colors.overlay,
+            paddingBottom: paddingInferiorAndroid,
+          },
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable
-          style={styles.areaCierre}
+          style={StyleSheet.absoluteFill}
           onPress={guardando ? undefined : onCerrar}
           accessibilityLabel="Cerrar formulario"
         />
@@ -55,7 +92,7 @@ export function FormModal({
             SHADOWS.floating,
             {
               backgroundColor: colors.bgElevated,
-              maxHeight: '90%',
+              maxHeight: altoMaximoHoja,
             },
           ]}
         >
@@ -83,6 +120,7 @@ export function FormModal({
           </View>
 
           <ScrollView
+            style={styles.scroll}
             contentContainerStyle={styles.cuerpo}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -114,7 +152,9 @@ export function FormModal({
               {
                 borderTopColor: colors.borderSubtle,
                 backgroundColor: colors.bgElevated,
-                paddingBottom: Math.max(insets.bottom, SPACING.base) + SPACING.lg,
+                paddingBottom: tecladoVisible
+                  ? SPACING.md
+                  : Math.max(insets.bottom, SPACING.base) + SPACING.lg,
               },
             ]}
           >
@@ -145,13 +185,14 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
-  areaCierre: {
-    flex: 1,
-  },
   hoja: {
     borderTopLeftRadius: RADIUS.sheet,
     borderTopRightRadius: RADIUS.sheet,
     overflow: 'hidden',
+    flexShrink: 1,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   indicador: {
     width: 40,

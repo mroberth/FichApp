@@ -258,9 +258,16 @@ export function DeportivoHubScreen() {
 
             <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 
-            <View style={[styles.fila, styles.filaInactiva]}>
-              <View style={[styles.iconoCaja, { backgroundColor: colors.bgSubtle }]}>
-                <Users size={20} strokeWidth={1.75} color={colors.textMuted} />
+            <Pressable
+              onPress={() => router.navigate('/(app)/atletas')}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.fila,
+                pressed && { backgroundColor: colors.bgSubtle },
+              ]}
+            >
+              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+                <Users size={20} strokeWidth={1.75} color={colors.brandInteractive} />
               </View>
               <View style={styles.textos}>
                 <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
@@ -270,8 +277,8 @@ export function DeportivoHubScreen() {
                   Inscripción de jugadores, cédula opcional y datos de emergencia
                 </Text>
               </View>
-              <Badge etiqueta="Módulo 4.2" variante="neutro" />
-            </View>
+              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+            </Pressable>
 
             <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 

@@ -16,6 +16,7 @@ import { useAuth } from '../../src/features/auth/context/AuthContext';
 const MAPA_PADRES_RUTA = {
   personal: 'gestion',
   estructura: 'deportivo',
+  atletas: 'deportivo',
 };
 
 export default function AppTabsLayout() {
@@ -66,6 +67,10 @@ export default function AppTabsLayout() {
         <Tabs.Screen
           name="estructura"
           options={{ title: 'Estructura', href: null }}
+        />
+        <Tabs.Screen
+          name="atletas"
+          options={{ title: 'Atletas', href: null }}
         />
         <Tabs.Screen
           name="finanzas"
