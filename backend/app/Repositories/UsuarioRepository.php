@@ -292,4 +292,109 @@ class UsuarioRepository
         $registro = $stmt->fetch(PDO::FETCH_ASSOC);
         return $registro ?: null;
     }
+
+    public function buscarConClavePorId(string $id): ?array
+    {
+        $sql = "SELECT u.id, u.id_academia, u.id_rol, u.nombre, u.apellido,
+                       u.tipo_cedula, u.cedula, u.nombre_usuario, u.correo, u.telefono,
+                       u.clave_hash, u.estado, r.codigo AS rol_codigo,
+                       a.nombre AS academia_nombre
+                FROM seguridad.usuario u
+                INNER JOIN seguridad.rol r ON r.id = u.id_rol
+                LEFT JOIN seguridad.academia a ON a.id = u.id_academia
+                WHERE u.id = :id
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id' => $id]);
+        $registro = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $registro ?: null;
+    }
+
+    public function actualizarPerfilPropio(string $id, array $datos): ?array
+    {
+        $sql = "UPDATE seguridad.usuario
+                SET nombre = :nombre,
+                    apellido = :apellido,
+                    correo = :correo,
+                    telefono = :telefono
+                WHERE id = :id
+                RETURNING id, id_academia, id_rol, nombre, apellido, tipo_cedula, cedula,
+                          nombre_usuario, correo, telefono, estado, creado_en, actualizado_en";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id' => $id,
+            'nombre' => $datos['nombre'],
+            'apellido' => $datos['apellido'],
+            'correo' => $datos['correo'] ?? null,
+            'telefono' => $datos['telefono'] ?? null
+        ]);
+
+        $registro = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $registro ?: null;
+    }
+
+    public function actualizarClaveHash(string $id, string $claveHash): bool
+    {
+        $sql = "UPDATE seguridad.usuario
+                SET clave_hash = :clave_hash
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id' => $id,
+            'clave_hash' => $claveHash
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    public function existeNombreUsuarioGlobal(string $nombreUsuario, ?string $excluirId = null): bool
+    {
+        $sql = "SELECT 1 FROM seguridad.usuario
+                WHERE LOWER(nombre_usuario) = LOWER(:nombre_usuario)";
+        $params = ['nombre_usuario' => $nombreUsuario];
+
+        if ($excluirId !== null) {
+            $sql .= " AND id != :excluir_id";
+            $params['excluir_id'] = $excluirId;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function listarAdministradoresPorAcademia(string $idAcademia, ?string $estado = null): array
+    {
+        return $this->listarPorAcademia($idAcademia, 'administrador', $estado);
+    }
+
+    public function buscarAdministradorPorIdYAcademia(string $id, string $idAcademia): ?array
+    {
+        $sql = "SELECT u.id, u.id_academia, u.id_rol, u.nombre, u.apellido,
+                       u.tipo_cedula, u.cedula, u.nombre_usuario, u.correo, u.telefono,
+                       u.estado, u.creado_en, u.actualizado_en,
+                       r.codigo AS rol_codigo, r.nombre AS rol_nombre,
+                       a.nombre AS academia_nombre, a.estado AS academia_estado
+                FROM seguridad.usuario u
+                INNER JOIN seguridad.rol r ON r.id = u.id_rol
+                INNER JOIN seguridad.academia a ON a.id = u.id_academia
+                WHERE u.id = :id
+                  AND u.id_academia = :id_academia
+                  AND r.codigo = 'administrador'
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id' => $id,
+            'id_academia' => $idAcademia
+        ]);
+        $registro = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $registro ?: null;
+    }
 }

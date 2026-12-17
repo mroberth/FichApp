@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Badge } from '../../../shared/components/Badge';
 import { FormModal } from '../../../shared/components/FormModal';
@@ -10,92 +10,96 @@ import {
 } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
 import {
+  extraerDetallesHumanos,
   formatearAccionLegible,
   formatearEntidadLegible,
   formatearFechaHoraAuditoria,
+  obtenerNombreResponsable,
   obtenerVarianteBadgeAccion,
 } from '../validators/auditoriaFormatter';
 
 export function AuditoriaDetalleModal({ visible, registro, onCerrar }) {
   const { colors } = useTheme();
 
+  const detalles = useMemo(
+    () => extraerDetallesHumanos(registro?.metadatos),
+    [registro?.metadatos]
+  );
+
   if (!registro) {
     return null;
   }
 
   const badge = obtenerVarianteBadgeAccion(registro.accion);
-  const nombreUsuario =
-    [registro.usuario_nombre, registro.usuario_apellido].filter(Boolean).join(' ') ||
-    registro.nombre_usuario ||
-    'Sistema';
-  const metadatosTexto = JSON.stringify(registro.metadatos || {}, null, 2);
+  const responsable = obtenerNombreResponsable(registro);
+  const entidad = formatearEntidadLegible(registro.tipo_entidad);
+  const fechaHora = formatearFechaHoraAuditoria(registro.creado_en);
 
   return (
     <FormModal
       visible={visible}
       titulo={formatearAccionLegible(registro.accion)}
-      subtitulo={`${formatearEntidadLegible(registro.tipo_entidad)} · ${formatearFechaHoraAuditoria(registro.creado_en)}`}
+      subtitulo={`${entidad} · ${fechaHora}`}
       textoGuardar="Cerrar"
-      textoCancelar="Volver"
+      ocultarCancelar
       onGuardar={onCerrar}
       onCerrar={onCerrar}
     >
       <View
         style={[
           styles.tarjeta,
-          { backgroundColor: colors.bgSubtle, borderColor: colors.borderSubtle },
-        ]}
-      >
-        <View style={styles.filaSuperior}>
-          <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-            Clasificación del evento
-          </Text>
-          <Badge etiqueta={badge.etiqueta} variante={badge.variante} />
-        </View>
-        <Text style={[TYPOGRAPHY.mono, { color: colors.textPrimary }]}>
-          {registro.accion}
-        </Text>
-      </View>
-
-      <View
-        style={[
-          styles.tarjeta,
           { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
         ]}
       >
-        <FilaClaveValor etiqueta="Responsable" valor={nombreUsuario} />
-        <FilaClaveValor
-          etiqueta="Entidad"
-          valor={formatearEntidadLegible(registro.tipo_entidad)}
-        />
-        <FilaClaveValor
-          etiqueta="Fecha y hora"
-          valor={formatearFechaHoraAuditoria(registro.creado_en)}
-        />
-        <View style={styles.bloqueId}>
+        <View style={styles.filaDato}>
           <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-            ID de entidad afectada
+            Tipo de movimiento
           </Text>
-          <Text style={[TYPOGRAPHY.mono, { color: colors.textPrimary }]} selectable>
-            {registro.id_entidad}
-          </Text>
+          <Badge etiqueta={badge.etiqueta} variante={badge.variante} />
         </View>
+        <FilaClaveValor etiqueta="Realizado por" valor={responsable} />
+        {registro.academia_nombre ? (
+          <FilaClaveValor etiqueta="Academia" valor={registro.academia_nombre} />
+        ) : null}
+        <FilaClaveValor etiqueta="Sección" valor={entidad} />
+        <FilaClaveValor etiqueta="Fecha y hora" valor={fechaHora} />
       </View>
 
-      <View style={styles.bloqueMeta}>
+      <View style={styles.bloqueDetalles}>
         <Text style={[TYPOGRAPHY.label, { color: colors.textPrimary }]}>
-          Metadatos registrados (JSONB inmutable)
+          Detalles del movimiento
         </Text>
-        <View
-          style={[
-            styles.cajaJson,
-            { backgroundColor: colors.bgSubtle, borderColor: colors.borderSubtle },
-          ]}
-        >
-          <Text style={[TYPOGRAPHY.mono, { color: colors.textPrimary }]} selectable>
-            {metadatosTexto}
-          </Text>
-        </View>
+
+        {detalles.length === 0 ? (
+          <View
+            style={[
+              styles.tarjeta,
+              { backgroundColor: colors.bgSubtle, borderColor: colors.borderSubtle },
+            ]}
+          >
+            <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+              Operación registrada correctamente sin detalles adicionales.
+            </Text>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.tarjeta,
+              { backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle },
+            ]}
+          >
+            {detalles.map((item, indice) => (
+              <React.Fragment key={item.id}>
+                <FilaClaveValor etiqueta={item.etiqueta} valor={item.valor} />
+                {indice < detalles.length - 1 ? (
+                  <View
+                    style={[styles.divisor, { backgroundColor: colors.borderSubtle }]}
+                  />
+                ) : null}
+              </React.Fragment>
+            ))}
+          </View>
+        )}
       </View>
     </FormModal>
   );
@@ -105,8 +109,19 @@ function FilaClaveValor({ etiqueta, valor }) {
   const { colors } = useTheme();
   return (
     <View style={styles.filaDato}>
-      <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>{etiqueta}</Text>
-      <Text style={[TYPOGRAPHY.bodyMedium, TABULAR_NUMS, { color: colors.textPrimary }]}>
+      <Text
+        style={[TYPOGRAPHY.caption, styles.etiqueta, { color: colors.textSecondary }]}
+      >
+        {etiqueta}
+      </Text>
+      <Text
+        style={[
+          TYPOGRAPHY.bodyMedium,
+          TABULAR_NUMS,
+          styles.valor,
+          { color: colors.textPrimary },
+        ]}
+      >
         {valor}
       </Text>
     </View>
@@ -118,29 +133,25 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
     padding: SPACING.md,
-    gap: SPACING.xs + 2,
+    gap: SPACING.sm,
   },
-  filaSuperior: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  bloqueDetalles: {
+    gap: SPACING.sm,
   },
   filaDato: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACING.md,
   },
-  bloqueId: {
-    gap: 2,
-    paddingTop: SPACING.xs,
+  etiqueta: {
+    flexShrink: 0,
   },
-  bloqueMeta: {
-    gap: SPACING.sm,
+  valor: {
+    flex: 1,
+    textAlign: 'right',
   },
-  cajaJson: {
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: SPACING.md,
+  divisor: {
+    height: 1,
   },
 });

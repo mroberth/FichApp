@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CreditCard, Edit3, HeartPulse, Users } from 'lucide-react-native';
 import { ConfirmBottomSheet } from '../../../shared/components/ConfirmBottomSheet';
 import { DataCard } from '../../../shared/components/DataCard';
@@ -37,6 +37,7 @@ const OPCIONES_ESTADO = [
 export function AtletasScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const params = useLocalSearchParams();
   const {
     esAdmin,
     atletas,
@@ -66,6 +67,13 @@ export function AtletasScreen() {
   const [atletaFicha, setAtletaFicha] = useState(null);
   const [confirmacionEstado, setConfirmacionEstado] = useState(null);
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'info' });
+
+  useEffect(() => {
+    if (params?.accion === 'nuevo' && esAdmin) {
+      setAtletaEditar(null);
+      setModalAtletaVisible(true);
+    }
+  }, [params?.accion, params?.ts, esAdmin]);
 
   const mostrarToast = (mensaje, variante = 'success') => {
     setToast({ visible: true, mensaje, variante });

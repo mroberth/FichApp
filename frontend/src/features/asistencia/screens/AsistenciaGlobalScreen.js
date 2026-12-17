@@ -10,6 +10,7 @@ import { Select } from '../../../shared/components/Select';
 import { StateView } from '../../../shared/components/StateView';
 import { SPACING } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
+import { formatearFechaVE } from '../../../shared/utils/dateFormatter';
 import { DetalleSesionModal } from '../components/DetalleSesionModal';
 import { useAsistenciaGlobal } from '../hooks/useAsistenciaGlobal';
 import { asistenciaService } from '../services/asistenciaService';
@@ -178,7 +179,7 @@ export function AsistenciaGlobalScreen() {
               <DataCard
                 titulo={item.equipo_nombre || 'Equipo'}
                 subtitulo={[
-                  item.fecha,
+                  formatearFechaVE(item.fecha),
                   item.categoria_nombre,
                   item.lugar || null,
                 ]

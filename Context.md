@@ -90,9 +90,12 @@ backend/
 │   │   ├── AuthMiddleware.php                 # Validación de Bearer token y estado activo
 │   │   ├── RateLimitMiddleware.php            # Control global por verbo (GET / WRITE)
 │   │   ├── TenantMiddleware.php               # Control estricto de id_academia
-│   │   └── AdminMiddleware.php                # Autorización por rol (administrador / superadmin)
+│   │   ├── AdminMiddleware.php                # Autorización por rol (administrador / superadmin)
+│   │   └── SuperadminMiddleware.php           # Autorización exclusiva para rol global superadmin
 │   ├── DTOs/
 │   │   ├── LoginDTO.php                       # Sanitización de nombre_usuario y clave
+│   │   ├── ActualizarPerfilDTO.php            # Validación de datos personales propios (nombre, apellido, correo, teléfono VE)
+│   │   ├── CambiarClaveDTO.php                # Validación de cambio de contraseña propia y revocación de otras sesiones
 │   │   ├── CrearUsuarioDTO.php                # Validación para creación de personal
 │   │   ├── ActualizarUsuarioDTO.php           # Validación para actualización de personal
 │   │   ├── CambiarEstadoUsuarioDTO.php        # Validación para activar/desactivar usuario
@@ -132,9 +135,13 @@ backend/
 │   │   ├── RevertirConsumoSaldoFavorDTO.php   # Validación de reversión de consumo de saldo a favor
 │   │   ├── CrearGastoDTO.php                  # Validación de egresos operativos bimonetarios
 │   │   ├── AnularGastoDTO.php                 # Validación de anulación auditable de gastos
-│   │   └── ConsultarAuditoriaDTO.php          # Validación de filtros de bitácora de auditoría (RF-SEG-05)
+│   │   ├── ConsultarAuditoriaDTO.php          # Validación de filtros de bitácora de auditoría (RF-SEG-05)
+│   │   ├── CrearAcademiaDTO.php               # Validación de alta de academia + administrador inicial opcional
+│   │   ├── ActualizarAcademiaDTO.php          # Validación de edición de academia (RIF, zona horaria, contacto)
+│   │   ├── CambiarEstadoAcademiaDTO.php       # Validación de estado de academia (activo/suspendido/inactivo)
+│   │   └── RestablecerClaveAdminDTO.php       # Validación de reset de clave de administrador desde Backoffice
 │   ├── Controllers/
-│   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil
+│   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil, actualizarPerfil, cambiarClave
 │   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── temporada_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, activar
 │   │   ├── categoria_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
@@ -145,7 +152,8 @@ backend/
 │   │   ├── asistencia_controller.php          # Funciones despachadoras: sesiones, registros y sincronización offline
 │   │   ├── finanzas_config_controller.php     # Funciones despachadoras: tasas BCV (manual/API), políticas y becas
 │   │   ├── finanzas_operacion_controller.php  # Funciones despachadoras: obligaciones, pagos, reversiones, saldo a favor, gastos y resumen KPIs
-│   │   └── auditoria_controller.php           # Funciones despachadoras: consulta, filtros y detalle de bitácora de auditoría
+│   │   ├── auditoria_controller.php           # Funciones despachadoras: consulta, filtros y detalle de bitácora de auditoría
+│   │   └── backoffice_controller.php          # Funciones despachadoras: resumen SaaS, academias, admins y auditoría global
 │   ├── Services/
 │   │   ├── RateLimitService.php               # Algoritmo de bloqueo temporal en seguridad.rate_limit
 │   │   ├── AuthService.php                    # Login, verificación bcrypt y emisión de sesion_token
@@ -161,7 +169,8 @@ backend/
 │   │   ├── ObligacionService.php              # RF-FIN-04, emisión masiva idempotente, ajustes y máquina de estados/pronto-pago
 │   │   ├── CobranzaService.php                # RF-FIN-05 a RF-FIN-09 (Pagos bimonetarios, imputaciones, ledger y reversiones)
 │   │   ├── GastoYResumenService.php           # RF-FIN-10 (Egresos operativos) y resumen financiero ejecutivo KPIs
-│   │   └── AuditoriaService.php               # RF-SEG-05 (Consulta inmutable, filtros dinámicos y detalle)
+│   │   ├── AuditoriaService.php               # RF-SEG-05 (Consulta inmutable, filtros dinámicos y detalle)
+│   │   └── BackofficeService.php              # Backoffice SaaS: gestión global de academias, admins, reset clave y auditoría global
 │   ├── Repositories/
 │   │   ├── RateLimitRepository.php            # Operaciones sobre seguridad.rate_limit
 │   │   ├── UsuarioRepository.php              # Operaciones sobre seguridad.usuario y seguridad.rol
@@ -186,7 +195,8 @@ backend/
 │   │   ├── PagoRepository.php                 # Operaciones sobre negocio.pago
 │   │   ├── ImputacionPagoRepository.php       # Operaciones sobre negocio.imputacion_pago
 │   │   ├── MovimientoSaldoFavorRepository.php # Operaciones sobre negocio.movimiento_saldo_favor (Libro Mayor)
-│   │   └── GastoRepository.php                # Operaciones sobre negocio.gasto
+│   │   ├── GastoRepository.php                # Operaciones sobre negocio.gasto
+│   │   └── AcademiaRepository.php             # Operaciones globales sobre seguridad.academia y métricas SaaS
 │   └── routes/
 │       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
 │       ├── usuarios.php                       # Endpoints de personal (/api/v1/usuarios/...)
@@ -198,7 +208,8 @@ backend/
 │       ├── planteles.php                      # Endpoints de planteles, cuerpo técnico y mis-equipos
 │       ├── asistencias.php                    # Endpoints de asistencia y sincronización (/api/v1/asistencias/...)
 │       ├── finanzas.php                       # Endpoints financieros (/api/v1/finanzas/..., exclusivos Admin)
-│       └── auditoria.php                      # Endpoints de consulta de bitácora (/api/v1/auditoria/..., exclusivos Admin)
+│       ├── auditoria.php                      # Endpoints de consulta de bitácora (/api/v1/auditoria/..., exclusivos Admin)
+│       └── backoffice.php                     # Endpoints de Backoffice SaaS (/api/v1/backoffice/..., exclusivos Superadmin)
 └── tests/
     ├── Unit/                                  # Pruebas unitarias PHPUnit
     └── postman/                               # Colecciones Postman de integración
@@ -225,8 +236,8 @@ frontend/
 │   ├── (auth)/
 │   │   └── login.js                           # Ruta pública de inicio de sesión
 │   └── (app)/                                 # Rutas privadas con Tabs adaptadas por rol
-│       ├── _layout.js                         # Tabs + BottomNavBar (5 tabs Admin / 4 tabs Entrenador)
-│       ├── index.js                           # Pestaña Inicio (DashboardScreen Admin / Entrenador)
+│       ├── _layout.js                         # Tabs + BottomNavBar (5 tabs Admin / 4 tabs Entrenador / 4 tabs Superadmin)
+│       ├── index.js                           # Pestaña Inicio (DashboardScreen Admin/Entrenador o BackofficeDashboardScreen Superadmin)
 │       ├── deportivo.js                       # Pestaña Deportivo (Hub Admin) / Planteles (Entrenador)
 │       ├── estructura.js                      # Sub-pantalla Estructura del Club (padre: deportivo)
 │       ├── atletas.js                         # Sub-pantalla Atletas y Ficha Médica (padre: deportivo)
@@ -242,6 +253,9 @@ frontend/
 │       ├── asistencia-global.js               # Sub-pantalla Asistencia Global Admin (padre: gestion)
 │       ├── auditoria.js                       # Sub-pantalla Bitácora de Auditoría (padre: gestion)
 │       ├── asistencia.js                      # Pestaña Asistencia Offline-First (Entrenador)
+│       ├── academias.js                       # Pestaña Academias (Backoffice SaaS Superadmin)
+│       ├── academia-detalle.js                # Sub-pantalla Ficha de Academia y Administradores (padre: academias)
+│       ├── auditoria-global.js                # Pestaña Auditoría Global Cross-Tenant (Superadmin)
 │       └── perfil.js                          # Pestaña Mi Perfil (resumen de sesión y logout)
 └── src/
     ├── shared/                                # Infraestructura y bloques UI transversales
@@ -253,6 +267,8 @@ frontend/
     │   │   └── queryClient.js                 # Configuración global de TanStack Query
     │   ├── storage/
     │   │   └── sessionStorage.js              # Persistencia segura con expo-secure-store
+    │   ├── utils/
+    │   │   └── dateFormatter.js               # Formateador global VE (DD-MM-YYYY · HH:MM) compatible con timestamptz PostgreSQL y Hermes
     │   └── components/
     │       ├── BrandLogo.js                   # Logo oficial FichApp (directo / oscuro / emblema)
     │       ├── Input.js                       # Input ergonómico con contador, regla y validación reactiva
@@ -351,10 +367,27 @@ frontend/
             ├── screens/ObligacionesScreen.js      # ListCrudScreen de obligaciones con emisión en lote
             ├── screens/CobrosScreen.js            # ListCrudScreen con sub-tabs Pagos recibidos / Saldo a favor
             └── screens/EgresosScreen.js           # ListCrudScreen de egresos operativos y anulaciones
-        └── auditoria/
-            ├── services/auditoriaService.js       # Cliente REST /api/v1/auditoria (listado, filtros y detalle)
-            ├── validators/auditoriaFormatter.js   # Clasificación por dominio, etiquetas legibles y formato fecha/hora
-            ├── hooks/useAuditoria.js              # Queries TanStack Query para bitácora y catálogo de filtros
-            ├── components/AuditoriaDetalleModal.js # FormModal de solo lectura con metadatos JSONB en JetBrains Mono
-            └── screens/AuditoriaScreen.js         # ListCrudScreen cronológica inmutable (Gestión → Auditoría)
+        ├── auditoria/
+        │   ├── services/auditoriaService.js       # Cliente REST /api/v1/auditoria (listado, filtros y detalle)
+        │   ├── validators/auditoriaFormatter.js   # Clasificación por dominio, etiquetas legibles y formato fecha/hora
+        │   ├── hooks/useAuditoria.js              # Queries TanStack Query para bitácora y catálogo de filtros
+        │   ├── components/AuditoriaDetalleModal.js # FormModal de solo lectura con detalles humanos en español
+        │   └── screens/AuditoriaScreen.js         # ListCrudScreen cronológica inmutable (Gestión → Auditoría)
+        ├── perfil/
+        │   ├── validators/perfilValidator.js      # Validación de datos personales, prefijos VE y contraseña segura
+        │   ├── components/EditarPerfilModal.js    # FormModal de edición de nombre, apellido, correo y teléfono VE
+        │   ├── components/CambiarClaveModal.js    # FormModal de cambio de contraseña con cierre de otras sesiones
+        │   └── screens/PerfilScreen.js            # DetailScreen DMR Stack (identidad, cuenta, seguridad, tema Claro/Oscuro y logout)
+        └── backoffice/
+            ├── services/backofficeService.js      # Cliente REST /api/v1/backoffice/* (resumen, academias, admins, reset clave y auditoría global)
+            ├── validators/backofficeValidator.js  # Validación de academias, RIF, zona horaria, admins y restablecimiento de clave
+            ├── hooks/useBackoffice.js             # Queries y mutaciones TanStack Query con invalidación cruzada
+            ├── components/AcademiaFormModal.js    # FormModal crear/editar academia + admin inicial opcional (debounce 400ms)
+            ├── components/CambiarEstadoAcademiaModal.js # FormModal cambio de estado (activo/suspendido/inactivo) con aviso de revocación
+            ├── components/AdminAcademiaFormModal.js # FormModal crear/editar administrador por academia (debounce 400ms)
+            ├── components/RestablecerClaveModal.js # FormModal reset de contraseña de administrador con revocación de sesiones
+            ├── screens/BackofficeDashboardScreen.js # HubScreen global SaaS para Superadmin (KPIs, alertas y academias recientes)
+            ├── screens/AcademiasScreen.js         # ListCrudScreen global de academias
+            ├── screens/AcademiaDetalleScreen.js   # DetailScreen de academia + CRUD y reset de clave de sus administradores
+            └── screens/AuditoriaGlobalScreen.js   # ListCrudScreen de auditoría cross-tenant filtrable por academia y dominio
 ```

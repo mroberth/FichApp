@@ -1,3 +1,5 @@
+import { formatearFechaVE } from '../../../shared/utils/dateFormatter';
+
 export const MAX_NOMBRE_ESTRUCTURA = 50;
 export const MAX_ANIO = 4;
 export const MAX_FECHA_ISO = 10;
@@ -162,12 +164,7 @@ export function formatearFechaCorta(fechaIso) {
   if (!fechaIso || typeof fechaIso !== 'string') {
     return '';
   }
-  const parteFecha = fechaIso.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(parteFecha)) {
-    return fechaIso;
-  }
-  const [anio, mes, dia] = parteFecha.split('-');
-  return `${dia}/${mes}/${anio}`;
+  return formatearFechaVE(fechaIso);
 }
 
 export function validarFormularioTemporada(valores) {

@@ -69,6 +69,13 @@ export function CobrosScreen() {
     }
   }, [params?.tab]);
 
+  useEffect(() => {
+    if (params?.accion === 'nuevo') {
+      setTabActiva('pagos');
+      setModalPagoVisible(true);
+    }
+  }, [params?.accion, params?.ts]);
+
   const {
     tasaVigente,
     pagos,

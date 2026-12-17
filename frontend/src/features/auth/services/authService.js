@@ -19,4 +19,12 @@ export const authService = {
   async obtenerPerfil() {
     return httpClient.get('/api/v1/auth/perfil', { requiereAuth: true });
   },
+
+  async actualizarPerfil(payload) {
+    return httpClient.put('/api/v1/auth/perfil', payload, { requiereAuth: true });
+  },
+
+  async cambiarClave(payload) {
+    return httpClient.put('/api/v1/auth/clave', payload, { requiereAuth: true });
+  },
 };

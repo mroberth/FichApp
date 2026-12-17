@@ -17,6 +17,7 @@ export const LIGHT_COLORS = {
   textMuted: '#64748B',
   textOnPrimary: '#FFFFFF',
   textOnAccent: '#0A1136',
+  textOnHero: '#FFFFFF',
   headerSubtext: 'rgba(248, 249, 250, 0.82)',
 
   borderSubtle: '#E2E8F0',
@@ -64,6 +65,7 @@ export const DARK_COLORS = {
   textMuted: '#7E8BB8',
   textOnPrimary: '#0A1136',
   textOnAccent: '#0A1136',
+  textOnHero: '#F8F9FA',
   headerSubtext: 'rgba(248, 249, 250, 0.82)',
 
   borderSubtle: '#233075',

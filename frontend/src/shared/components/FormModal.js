@@ -24,6 +24,7 @@ export function FormModal({
   errorGeneral,
   textoGuardar = 'Guardar',
   textoCancelar = 'Cancelar',
+  ocultarCancelar = false,
   guardando = false,
   puedeGuardar = true,
   onGuardar,
@@ -158,13 +159,15 @@ export function FormModal({
               },
             ]}
           >
-            <Button
-              titulo={textoCancelar}
-              variante="secundario"
-              onPress={onCerrar}
-              deshabilitado={guardando}
-              style={styles.botonPie}
-            />
+            {!ocultarCancelar ? (
+              <Button
+                titulo={textoCancelar}
+                variante="secundario"
+                onPress={onCerrar}
+                deshabilitado={guardando}
+                style={styles.botonPie}
+              />
+            ) : null}
             <Button
               titulo={textoGuardar}
               variante="primario"

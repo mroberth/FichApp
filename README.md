@@ -107,7 +107,7 @@ Todas las respuestas respetan un contrato JSON estandarizado: `{ "exito": true, 
 
 | Dominio | Rutas Principales | Control de Acceso |
 | :--- | :--- | :--- |
-| **Autenticación** | `POST /api/v1/auth/login` · `POST /logout` · `GET /perfil` | Pública (`login`) / Bearer |
+| **Autenticación** | `POST /api/v1/auth/login` · `POST /logout` · `GET/PUT /perfil` · `PUT /clave` | Pública (`login`) / Bearer |
 | **Personal** | `GET/POST /api/v1/usuarios` · `PUT /{id}` · `PATCH /{id}/estado` · `GET /disponibilidad` | `AdminMiddleware` |
 | **Temporadas** | `GET/POST /api/v1/temporadas` · `GET /activa` · `PUT /{id}` · `PATCH /{id}/activar` | Lectura Tenant / Escritura Admin |
 | **Categorías** | `GET/POST /api/v1/categorias` · `PUT /{id}` · `PATCH /{id}/estado` | Lectura Tenant / Escritura Admin |
@@ -161,7 +161,8 @@ fichapp/
             ├── planteles/                  # Conformación de Planteles (Base/Refuerzos/Dorsales), Cuerpo Técnico y Emergencias
             ├── asistencia/                 # Asistencia Offline-First (SQLite + NetInfo + sincronización en lote) y vista global Admin
             ├── finanzas/                   # Hub Finanzas, Tasas BCV, Políticas, Becas, Obligaciones, Cobros USD/VES, Saldo a Favor y Egresos
-            └── auditoria/                  # Bitácora inmutable de auditoría (consulta, filtros y visor JSONB)
+            ├── auditoria/                  # Bitácora inmutable de actividad en lenguaje humano
+            └── perfil/                     # Mi Perfil DMR Stack (edición de datos propios, cambio de clave y tema Claro/Oscuro)
 ```
 
 ---
@@ -265,7 +266,8 @@ Las colecciones por módulo se encuentran en [`backend/tests/postman/`](./backen
 - [x] **Fase 3:** Estructura del Club (Temporadas, Categorías, Equipos), Atletas + Ficha Médica Satélite, Representantes y Vínculos Familiares N:M, Conformación de Planteles y Cuerpo Técnico + `/api/v1/mis-equipos`.
 - [x] **Fase 4:** Operación en Cancha (Sesiones de práctica, pase de lista y sincronización *Offline-First* idempotente).
 - [x] **Fase 5:** Motor Financiero Bimonetario USD/VES, Tasa BCV (manual/API con bloqueo diario), Políticas, Becas, Obligaciones en lote, Pronto-Pago fraccionado, Libro Mayor de Saldo a Favor, Reversiones y Egresos.
-- [x] **Fase 6.1:** Bitácora de Auditoría (`GET /api/v1/auditoria`, filtros por dominio/entidad y visor de metadatos `JSONB`).
+- [x] **Fase 6.1:** Bitácora de Auditoría (`GET /api/v1/auditoria`, filtros por dominio/entidad y detalle en lenguaje humano).
+- [x] **Fase 6.2:** Mi Perfil editable (`PUT /api/v1/auth/perfil` y `PUT /api/v1/auth/clave` con revocación de otras sesiones).
 - [ ] **Módulo Final (Pendiente):** Backoffice SaaS (`superadmin`, gestión global de academias).
 
 ### Frontend Móvil v2 (Expo SDK 58 · Feature-Based + TanStack Query)
@@ -280,7 +282,8 @@ Las colecciones por módulo se encuentran en [`backend/tests/postman/`](./backen
   - [x] **4.4:** Conformación de Planteles (Base/Refuerzos/Dorsales `10B`, posiciones fijas), Cuerpo Técnico y Ficha de Emergencia para Entrenadores.
 - [x] **Fase 4 — Operación en Cancha (Completado):** Asistencia *Offline-First* (SQLite + NetInfo + auto-sync) para Entrenador y seguimiento consolidado en `Gestión` para Administrador.
 - [x] **Fase 5 — Motor Financiero y Cobranzas (Completado):** Hub Finanzas, Configuración (Tasas BCV manual/API, Políticas, Becas), Obligaciones (emisión individual/lote y ajustes), Cobros USD/VES (conversor rápido, imputación familiar, saldo a favor y reversiones) y Egresos operativos.
-- [x] **Fase 6.1 — Bitácora de Auditoría (Completado):** Visor cronológico inmutable en `Gestión → Bitácora de auditoría` con filtros por dominio/entidad y detalle JSONB.
+- [x] **Fase 6.1 — Bitácora de Auditoría (Completado):** Historial cronológico inmutable en `Gestión → Bitácora de auditoría` en lenguaje humano para administradores.
+- [x] **Fase 6.2 — Mi Perfil y Preferencias (Completado):** Edición de datos propios, cambio de contraseña, selector de tema Claro/Oscuro y firma `FichApp · DMR Stack | Todos los derechos reservados.`.
 - [ ] **Módulo Final:** Backoffice SaaS (`superadmin`).
 
 ---

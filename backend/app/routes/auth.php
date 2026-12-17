@@ -20,4 +20,14 @@ Router::grupo('/api/v1/auth', [], function () {
         load_controller('auth_controller.php');
         \App\Controllers\perfil($peticion);
     }, [AuthMiddleware::class]);
+
+    Router::put('/perfil', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\actualizarPerfil($peticion);
+    }, [AuthMiddleware::class]);
+
+    Router::put('/clave', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\cambiarClave($peticion);
+    }, [AuthMiddleware::class]);
 });

@@ -72,7 +72,7 @@ export function LoginScreen() {
               style={[
                 TYPOGRAPHY.h1,
                 styles.tituloHero,
-                { color: colors.textOnPrimary },
+                { color: colors.textOnHero },
               ]}
             >
               Bienvenido a FichApp

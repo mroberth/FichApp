@@ -88,4 +88,36 @@ class SesionTokenRepository
 
         return $stmt->rowCount();
     }
+
+    public function revocarOtrasDelUsuario(string $idUsuario, string $tokenHashActual): int
+    {
+        $sql = "UPDATE seguridad.sesion_token
+                SET revocado_en = CURRENT_TIMESTAMP
+                WHERE id_usuario = :id_usuario
+                  AND token_hash != :token_hash_actual
+                  AND revocado_en IS NULL";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id_usuario' => $idUsuario,
+            'token_hash_actual' => $tokenHashActual
+        ]);
+
+        return $stmt->rowCount();
+    }
+
+    public function revocarTodosDeAcademia(string $idAcademia): int
+    {
+        $sql = "UPDATE seguridad.sesion_token st
+                SET revocado_en = CURRENT_TIMESTAMP
+                FROM seguridad.usuario u
+                WHERE st.id_usuario = u.id
+                  AND u.id_academia = :id_academia
+                  AND st.revocado_en IS NULL";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id_academia' => $idAcademia]);
+
+        return $stmt->rowCount();
+    }
 }

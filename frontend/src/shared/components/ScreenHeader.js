@@ -44,7 +44,7 @@ export function ScreenHeader({
               </Text>
             ) : null}
             <Text
-              style={[TYPOGRAPHY.h1, { color: colors.textOnPrimary }]}
+              style={[TYPOGRAPHY.h1, { color: colors.textOnHero }]}
               numberOfLines={2}
               adjustsFontSizeToFit
               minimumFontScale={0.82}

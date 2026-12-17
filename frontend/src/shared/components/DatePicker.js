@@ -76,7 +76,7 @@ function formatearLegible(fechaIso) {
   if (!parsed) {
     return '';
   }
-  return `${pad2(parsed.dia)} ${MESES_CORTOS[parsed.mes]} ${parsed.anio}`;
+  return `${pad2(parsed.dia)}-${pad2(parsed.mes + 1)}-${parsed.anio}`;
 }
 
 function diasEnMes(anio, mesIndice) {

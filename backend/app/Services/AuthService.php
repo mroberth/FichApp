@@ -8,7 +8,10 @@ use App\Core\Database;
 use App\Core\Env;
 use App\Core\ErrorCodes;
 use App\Core\ExcepcionApi;
+use App\DTOs\ActualizarPerfilDTO;
+use App\DTOs\CambiarClaveDTO;
 use App\DTOs\LoginDTO;
+use App\Repositories\AuditoriaRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
 
@@ -18,7 +21,8 @@ final class AuthService
         private UsuarioRepository $usuarioRepo,
         private SesionTokenRepository $sesionRepo,
         private RateLimitService $rateLimitService,
-        private Database $db
+        private Database $db,
+        private ?AuditoriaRepository $auditoriaRepo = null
     ) {}
 
     public function autenticar(LoginDTO $dto, ?string $ip = null, ?string $userAgent = null): array
@@ -87,6 +91,8 @@ final class AuthService
                 'id' => $usuario['id'],
                 'nombre' => $usuario['nombre'],
                 'apellido' => $usuario['apellido'],
+                'tipo_cedula' => $usuario['tipo_cedula'],
+                'cedula' => $usuario['cedula'],
                 'nombre_usuario' => $usuario['nombre_usuario'],
                 'correo' => $usuario['correo'],
                 'telefono' => $usuario['telefono'],
@@ -111,5 +117,151 @@ final class AuthService
     public function cerrarTodasLasSesiones(string $idUsuario): void
     {
         $this->sesionRepo->revocarTodosDelUsuario($idUsuario);
+    }
+
+    public function actualizarPerfilPropio(string $idUsuario, ActualizarPerfilDTO $dto): array
+    {
+        $actual = $this->usuarioRepo->buscarPorId($idUsuario);
+        if (!$actual) {
+            throw new ExcepcionApi(
+                'El usuario autenticado no fue encontrado.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        $idAcademia = $actual['id_academia'];
+
+        if ($idAcademia !== null) {
+            if ($dto->correo !== null && $this->usuarioRepo->existeCorreoEnAcademia($dto->correo, $idAcademia, $idUsuario)) {
+                throw new ExcepcionApi(
+                    'Este correo electrónico ya pertenece a otro usuario de la academia.',
+                    ErrorCodes::CONFLICTO_REGISTRO,
+                    409
+                );
+            }
+
+            if ($dto->telefono !== null && $this->usuarioRepo->existeTelefonoEnAcademia($dto->telefono, $idAcademia, $idUsuario)) {
+                throw new ExcepcionApi(
+                    'Este número de teléfono ya pertenece a otro usuario de la academia.',
+                    ErrorCodes::CONFLICTO_REGISTRO,
+                    409
+                );
+            }
+        }
+
+        $pdo = $this->db->obtenerPdo();
+        $pdo->beginTransaction();
+
+        try {
+            $this->usuarioRepo->actualizarPerfilPropio($idUsuario, [
+                'nombre' => $dto->nombre,
+                'apellido' => $dto->apellido,
+                'correo' => $dto->correo,
+                'telefono' => $dto->telefono
+            ]);
+
+            if ($this->auditoriaRepo !== null && $idAcademia !== null) {
+                $this->auditoriaRepo->registrar(
+                    $idAcademia,
+                    $idUsuario,
+                    'ACTUALIZAR_PERFIL_PROPIO',
+                    'usuario',
+                    $idUsuario,
+                    [
+                        'nombre' => $dto->nombre . ' ' . $dto->apellido,
+                        'correo' => $dto->correo,
+                        'telefono' => $dto->telefono
+                    ]
+                );
+            }
+
+            $pdo->commit();
+
+            $actualizado = $this->usuarioRepo->buscarPorId($idUsuario) ?? $actual;
+
+            return [
+                'id' => $actualizado['id'],
+                'id_academia' => $actualizado['id_academia'],
+                'id_rol' => $actualizado['id_rol'],
+                'rol' => $actualizado['rol_codigo'],
+                'nombre' => $actualizado['nombre'],
+                'apellido' => $actualizado['apellido'],
+                'tipo_cedula' => $actualizado['tipo_cedula'],
+                'cedula' => $actualizado['cedula'],
+                'nombre_usuario' => $actualizado['nombre_usuario'],
+                'correo' => $actualizado['correo'],
+                'telefono' => $actualizado['telefono'],
+                'academia_nombre' => $actualizado['academia_nombre']
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function cambiarClavePropia(
+        string $idUsuario,
+        CambiarClaveDTO $dto,
+        string $tokenActualPlano
+    ): array {
+        $usuario = $this->usuarioRepo->buscarConClavePorId($idUsuario);
+        if (!$usuario) {
+            throw new ExcepcionApi(
+                'El usuario autenticado no fue encontrado.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        if (!password_verify($dto->claveActual, (string)$usuario['clave_hash'])) {
+            throw new ExcepcionApi(
+                'La contraseña actual es incorrecta.',
+                ErrorCodes::CREDENCIALES_INVALIDAS,
+                401
+            );
+        }
+
+        $nuevoHash = password_hash($dto->claveNueva, PASSWORD_BCRYPT, ['cost' => 12]);
+        $sesionesRevocadas = 0;
+
+        $pdo = $this->db->obtenerPdo();
+        $pdo->beginTransaction();
+
+        try {
+            $this->usuarioRepo->actualizarClaveHash($idUsuario, $nuevoHash);
+
+            if ($dto->cerrarOtrasSesiones && trim($tokenActualPlano) !== '') {
+                $tokenHashActual = hash('sha256', trim($tokenActualPlano));
+                $sesionesRevocadas = $this->sesionRepo->revocarOtrasDelUsuario($idUsuario, $tokenHashActual);
+            }
+
+            if ($this->auditoriaRepo !== null && $usuario['id_academia'] !== null) {
+                $this->auditoriaRepo->registrar(
+                    $usuario['id_academia'],
+                    $idUsuario,
+                    'CAMBIAR_CLAVE_PROPIA',
+                    'usuario',
+                    $idUsuario,
+                    [
+                        'sesiones_cerradas' => $sesionesRevocadas
+                    ]
+                );
+            }
+
+            $pdo->commit();
+
+            return [
+                'mensaje' => 'Contraseña actualizada correctamente.',
+                'sesiones_cerradas' => $sesionesRevocadas
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 }

@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { Tabs, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
+  Building2,
   ClipboardCheck,
+  FileClock,
   Home,
   SlidersHorizontal,
   Trophy,
@@ -25,6 +27,7 @@ const MAPA_PADRES_RUTA = {
   obligaciones: 'finanzas',
   cobros: 'finanzas',
   egresos: 'finanzas',
+  'academia-detalle': 'academias',
 };
 
 export default function AppTabsLayout() {
@@ -32,11 +35,23 @@ export default function AppTabsLayout() {
   const { usuario } = useAuth();
   const segments = useSegments();
 
-  const esAdmin = usuario?.rol === 'administrador' || usuario?.rol === 'superadmin';
+  const esSuperadminGlobal = usuario?.rol === 'superadmin' && !usuario?.id_academia;
+  const esAdmin =
+    !esSuperadminGlobal &&
+    (usuario?.rol === 'administrador' || usuario?.rol === 'superadmin');
   const ultimoSegmento = segments[segments.length - 1];
   const enDashboardHero = !ultimoSegmento || ultimoSegmento === '(app)' || ultimoSegmento === 'index';
 
   const destinos = useMemo(() => {
+    if (esSuperadminGlobal) {
+      return [
+        { ruta: 'index', href: '/(app)', etiqueta: 'Inicio', Icono: Home },
+        { ruta: 'academias', href: '/(app)/academias', etiqueta: 'Academias', Icono: Building2 },
+        { ruta: 'auditoria-global', href: '/(app)/auditoria-global', etiqueta: 'Auditoría', Icono: FileClock },
+        { ruta: 'perfil', href: '/(app)/perfil', etiqueta: 'Perfil', Icono: User },
+      ];
+    }
+
     if (esAdmin) {
       return [
         { ruta: 'index', href: '/(app)', etiqueta: 'Inicio', Icono: Home },
@@ -53,7 +68,7 @@ export default function AppTabsLayout() {
       { ruta: 'asistencia', href: '/(app)/asistencia', etiqueta: 'Asistencia', Icono: ClipboardCheck },
       { ruta: 'perfil', href: '/(app)/perfil', etiqueta: 'Perfil', Icono: User },
     ];
-  }, [esAdmin]);
+  }, [esAdmin, esSuperadminGlobal]);
 
   return (
     <>
@@ -70,7 +85,10 @@ export default function AppTabsLayout() {
         <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
         <Tabs.Screen
           name="deportivo"
-          options={{ title: esAdmin ? 'Deportivo' : 'Planteles' }}
+          options={{
+            title: esAdmin ? 'Deportivo' : 'Planteles',
+            href: esSuperadminGlobal ? null : undefined,
+          }}
         />
         <Tabs.Screen
           name="estructura"
@@ -126,7 +144,28 @@ export default function AppTabsLayout() {
         />
         <Tabs.Screen
           name="asistencia"
-          options={{ title: 'Asistencia', href: esAdmin ? null : undefined }}
+          options={{
+            title: 'Asistencia',
+            href: !esAdmin && !esSuperadminGlobal ? undefined : null,
+          }}
+        />
+        <Tabs.Screen
+          name="academias"
+          options={{
+            title: 'Academias',
+            href: esSuperadminGlobal ? undefined : null,
+          }}
+        />
+        <Tabs.Screen
+          name="academia-detalle"
+          options={{ title: 'Ficha de academia', href: null }}
+        />
+        <Tabs.Screen
+          name="auditoria-global"
+          options={{
+            title: 'Auditoría global',
+            href: esSuperadminGlobal ? undefined : null,
+          }}
         />
         <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
       </Tabs>

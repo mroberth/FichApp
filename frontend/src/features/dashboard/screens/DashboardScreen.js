@@ -10,16 +10,19 @@ import {
 import { useRouter } from "expo-router";
 import {
   AlertTriangle,
+  Bell,
   Calendar,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   Coins,
+  CreditCard,
   Info,
   LogOut,
   Shield,
   Trophy,
   UserCheck,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react-native";
@@ -28,6 +31,7 @@ import { ConfirmBottomSheet } from "../../../shared/components/ConfirmBottomShee
 import { MetricCard } from "../../../shared/components/MetricCard";
 import { ScreenHeader } from "../../../shared/components/ScreenHeader";
 import { StateView } from "../../../shared/components/StateView";
+import { Toast } from "../../../shared/components/Toast";
 import {
   RADIUS,
   SPACING,
@@ -37,12 +41,6 @@ import {
 import { useTheme } from "../../../shared/theme/ThemeContext";
 import { useAuth } from "../../auth/context/AuthContext";
 import { useDashboard } from "../hooks/useDashboard";
-
-const ETIQUETAS_ROL = {
-  administrador: "Administrador",
-  superadmin: "Superadministrador",
-  entrenador: "Entrenador",
-};
 
 const ETIQUETAS_ROL_TECNICO = {
   principal: "Principal",
@@ -55,6 +53,17 @@ const ETIQUETAS_MODALIDAD = {
   campo: "Campo",
   sala: "Sala",
 };
+
+function obtenerSaludoHorario() {
+  const hora = new Date().getHours();
+  if (hora < 12) {
+    return "Buenos días";
+  }
+  if (hora < 19) {
+    return "Buenas tardes";
+  }
+  return "Buenas noches";
+}
 
 function FilaNavegable({
   icono,
@@ -129,11 +138,18 @@ export function DashboardScreen() {
 
   const [mostrarConfirmarSalida, setMostrarConfirmarSalida] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
+  const [toast, setToast] = useState({
+    visible: false,
+    mensaje: "",
+    variante: "info",
+  });
 
   const nombreCompleto =
     [usuario?.nombre, usuario?.apellido].filter(Boolean).join(" ") || "Usuario";
-  const rolTexto = ETIQUETAS_ROL[usuario?.rol] || "Personal";
+  const saludoHorario = obtenerSaludoHorario();
+  const nombreAcademia = usuario?.academia_nombre || "FichApp";
   const temporada = datos?.temporadaActiva || null;
+  const totalAlertas = (datos?.alertas || []).length;
 
   const confirmarSalida = async () => {
     setCerrandoSesion(true);
@@ -194,6 +210,69 @@ export function DashboardScreen() {
             Pulso del club
           </Text>
 
+          <View style={styles.filaKpi}>
+            <MetricCard
+              etiqueta="Atletas activos"
+              valor={String(datos?.atletasActivos ?? 0)}
+              subtitulo={`de ${datos?.atletasTotal ?? 0} registrados`}
+              icono={
+                <Users
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
+              }
+              onPress={() => router.navigate("/(app)/atletas")}
+            />
+            <MetricCard
+              etiqueta="Equipos activos"
+              valor={String(datos?.equiposActivos ?? 0)}
+              subtitulo={`${datos?.categoriasActivas ?? 0} categorías`}
+              icono={
+                <Trophy
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
+              }
+              onPress={() => router.navigate("/(app)/deportivo")}
+            />
+          </View>
+
+          <View style={styles.filaKpi}>
+            <MetricCard
+              etiqueta="Entrenadores"
+              valor={String(datos?.entrenadoresActivos ?? 0)}
+              subtitulo={`${datos?.personalActivo ?? 0} personal activo`}
+              icono={
+                <UserCheck
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
+              }
+              onPress={() => router.navigate("/(app)/personal")}
+            />
+            <MetricCard
+              etiqueta="Recaudado mes"
+              valor={`$${Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0).toFixed(2)}`}
+              subtitulo={`Por cobrar: $${Number(datos?.finanzasResumen?.cartera?.total_pendiente_usd ?? 0).toFixed(2)}`}
+              estado={
+                Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0) > 0
+                  ? "exito"
+                  : "neutro"
+              }
+              icono={
+                <Wallet
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
+              }
+              onPress={() => router.navigate("/(app)/finanzas")}
+            />
+          </View>
+
           <Pressable
             onPress={() =>
               router.navigate({
@@ -252,69 +331,6 @@ export function DashboardScreen() {
               color={colors.textMuted}
             />
           </Pressable>
-
-          <View style={styles.filaKpi}>
-            <MetricCard
-              etiqueta="Atletas activos"
-              valor={String(datos?.atletasActivos ?? 0)}
-              subtitulo={`de ${datos?.atletasTotal ?? 0} registrados`}
-              icono={
-                <Users
-                  size={16}
-                  strokeWidth={1.75}
-                  color={colors.brandInteractive}
-                />
-              }
-              onPress={() => router.navigate("/(app)/deportivo")}
-            />
-            <MetricCard
-              etiqueta="Equipos activos"
-              valor={String(datos?.equiposActivos ?? 0)}
-              subtitulo={`${datos?.categoriasActivas ?? 0} categorías`}
-              icono={
-                <Trophy
-                  size={16}
-                  strokeWidth={1.75}
-                  color={colors.brandInteractive}
-                />
-              }
-              onPress={() => router.navigate("/(app)/deportivo")}
-            />
-          </View>
-
-          <View style={styles.filaKpi}>
-            <MetricCard
-              etiqueta="Entrenadores"
-              valor={String(datos?.entrenadoresActivos ?? 0)}
-              subtitulo={`${datos?.personalActivo ?? 0} personal activo`}
-              icono={
-                <UserCheck
-                  size={16}
-                  strokeWidth={1.75}
-                  color={colors.brandInteractive}
-                />
-              }
-              onPress={() => router.navigate("/(app)/personal")}
-            />
-            <MetricCard
-              etiqueta="Recaudado mes"
-              valor={`$${Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0).toFixed(2)}`}
-              subtitulo={`Por cobrar: $${Number(datos?.finanzasResumen?.cartera?.total_pendiente_usd ?? 0).toFixed(2)}`}
-              estado={
-                Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0) > 0
-                  ? "exito"
-                  : "neutro"
-              }
-              icono={
-                <Wallet
-                  size={16}
-                  strokeWidth={1.75}
-                  color={colors.brandInteractive}
-                />
-              }
-              onPress={() => router.navigate("/(app)/finanzas")}
-            />
-          </View>
         </View>
 
         <View style={styles.seccion}>
@@ -458,67 +474,121 @@ export function DashboardScreen() {
             Accesos rápidos
           </Text>
 
-          <View
-            style={[
-              styles.contenedorLista,
-              {
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.borderSubtle,
-              },
-            ]}
-          >
-            <FilaNavegable
-              icono={
-                <Trophy
-                  size={18}
+          <View style={styles.filaAccesos}>
+            <Pressable
+              onPress={() =>
+                router.navigate({
+                  pathname: "/(app)/cobros",
+                  params: { accion: "nuevo", ts: String(Date.now()) },
+                })
+              }
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.botonAccesoRapido,
+                {
+                  backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconoAccesoRapido,
+                  { backgroundColor: colors.brandPrimarySoft },
+                ]}
+              >
+                <CreditCard
+                  size={20}
                   strokeWidth={1.75}
                   color={colors.brandInteractive}
                 />
+              </View>
+              <Text
+                style={[
+                  TYPOGRAPHY.label,
+                  styles.textoAccesoRapido,
+                  { color: colors.textPrimary },
+                ]}
+                numberOfLines={2}
+              >
+                Registrar pago
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                router.navigate({
+                  pathname: "/(app)/atletas",
+                  params: { accion: "nuevo", ts: String(Date.now()) },
+                })
               }
-              titulo="Hub Deportivo"
-              subtitulo="Estructura, atletas, representantes y planteles"
-              onPress={() => router.navigate("/(app)/deportivo")}
-              mostrarDivisor
-            />
-            <FilaNavegable
-              icono={
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.botonAccesoRapido,
+                {
+                  backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconoAccesoRapido,
+                  { backgroundColor: colors.brandPrimarySoft },
+                ]}
+              >
+                <UserPlus
+                  size={20}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
+              </View>
+              <Text
+                style={[
+                  TYPOGRAPHY.label,
+                  styles.textoAccesoRapido,
+                  { color: colors.textPrimary },
+                ]}
+                numberOfLines={2}
+              >
+                Nuevo atleta
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.navigate("/(app)/planteles")}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.botonAccesoRapido,
+                {
+                  backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
+                  borderColor: colors.borderSubtle,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconoAccesoRapido,
+                  { backgroundColor: colors.brandPrimarySoft },
+                ]}
+              >
                 <Shield
-                  size={18}
+                  size={20}
                   strokeWidth={1.75}
                   color={colors.brandInteractive}
                 />
-              }
-              titulo="Gestión del Club"
-              subtitulo="Personal, accesos y control operativo"
-              onPress={() => router.navigate("/(app)/personal")}
-              mostrarDivisor
-            />
-            <FilaNavegable
-              icono={
-                <Wallet
-                  size={18}
-                  strokeWidth={1.75}
-                  color={colors.brandInteractive}
-                />
-              }
-              titulo="Finanzas y Cobranzas"
-              subtitulo={
-                datos?.finanzasResumen?.tasa_bcv_vigente
-                  ? `BCV Bs. ${Number(datos.finanzasResumen.tasa_bcv_vigente.valor_tasa).toFixed(2)} · Mensualidades y saldo a favor`
-                  : "Tasa BCV, mensualidades y saldo a favor"
-              }
-              badge={
-                Number(
-                  datos?.finanzasResumen?.cartera?.obligaciones_vencidas ?? 0,
-                ) > 0 ? (
-                  <Badge
-                    etiqueta={`${datos.finanzasResumen.cartera.obligaciones_vencidas} venc.`}
-                    variante="peligro"
-                  />
-                ) : null
-              }
-              onPress={() => router.navigate("/(app)/finanzas")}
-            />
+              </View>
+              <Text
+                style={[
+                  TYPOGRAPHY.label,
+                  styles.textoAccesoRapido,
+                  { color: colors.textPrimary },
+                ]}
+                numberOfLines={2}
+              >
+                Planteles
+              </Text>
+            </Pressable>
           </View>
         </View>
       </>
@@ -745,18 +815,43 @@ export function DashboardScreen() {
     <View style={[styles.pantalla, { backgroundColor: colors.bgCanvas }]}>
       <ScreenHeader
         variante="hero"
-        sobretitulo={usuario?.academia_nombre || "FichApp"}
-        titulo={`Hola, ${nombreCompleto}!`}
-        subtitulo={rolTexto}
+        sobretitulo={`${saludoHorario}, ${nombreCompleto}`}
+        titulo={nombreAcademia}
         accionDerecha={
-          <Pressable
-            onPress={() => setMostrarConfirmarSalida(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-            style={[styles.botonHero, { backgroundColor: colors.overlayLight }]}
-          >
-            <LogOut size={18} strokeWidth={1.75} color={colors.textOnPrimary} />
-          </Pressable>
+          <View style={styles.accionesHero}>
+            <Pressable
+              onPress={() =>
+                setToast({
+                  visible: true,
+                  mensaje:
+                    "El centro de notificaciones estará disponible próximamente.",
+                  variante: "info",
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Notificaciones"
+              style={[styles.botonHero, { backgroundColor: colors.overlayLight }]}
+            >
+              <Bell size={18} strokeWidth={1.75} color={colors.textOnHero} />
+              {esAdmin && totalAlertas > 0 ? (
+                <View
+                  style={[
+                    styles.puntoNotificacion,
+                    { backgroundColor: colors.brandAccent },
+                  ]}
+                />
+              ) : null}
+            </Pressable>
+
+            <Pressable
+              onPress={() => setMostrarConfirmarSalida(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar sesión"
+              style={[styles.botonHero, { backgroundColor: colors.overlayLight }]}
+            >
+              <LogOut size={18} strokeWidth={1.75} color={colors.textOnHero} />
+            </Pressable>
+          </View>
         }
       >
         <View
@@ -775,12 +870,12 @@ export function DashboardScreen() {
               },
             ]}
           />
-          <Calendar size={14} strokeWidth={1.75} color={colors.textOnPrimary} />
+          <Calendar size={14} strokeWidth={1.75} color={colors.textOnHero} />
           <Text
             style={[
               TYPOGRAPHY.caption,
               styles.textoTemporada,
-              { color: colors.textOnPrimary },
+              { color: colors.textOnHero },
             ]}
             numberOfLines={1}
           >
@@ -816,6 +911,13 @@ export function DashboardScreen() {
         onConfirmar={confirmarSalida}
         onCerrar={() => setMostrarConfirmarSalida(false)}
       />
+
+      <Toast
+        visible={toast.visible}
+        mensaje={toast.mensaje}
+        variante={toast.variante}
+        onCerrar={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </View>
   );
 }
@@ -824,12 +926,26 @@ const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
   },
+  accionesHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+  },
   botonHero: {
     width: 42,
     height: 42,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
+  },
+  puntoNotificacion: {
+    position: "absolute",
+    top: 9,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: RADIUS.full,
   },
   pildoraTemporada: {
     flexDirection: "row",
@@ -872,6 +988,31 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
+  },
+  filaAccesos: {
+    flexDirection: "row",
+    gap: SPACING.sm + 2,
+  },
+  botonAccesoRapido: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: SPACING.base,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    gap: SPACING.sm,
+    minHeight: 96,
+  },
+  iconoAccesoRapido: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  textoAccesoRapido: {
+    textAlign: "center",
   },
   contenedorLista: {
     borderRadius: RADIUS.lg,

@@ -1,0 +1,148 @@
+{
+  "info": {
+    "name": "FichApp — Backoffice SaaS (Superadmin)",
+    "description": "Colección de pruebas del módulo final Backoffice SaaS para gestión global de academias, aprovisionamiento de administradores, restablecimiento de claves y auditoría global.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token_superadmin", "value": "" },
+    { "key": "id_academia", "value": "" },
+    { "key": "id_admin", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Superadmin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.token) {",
+              "  pm.collectionVariables.set('token_superadmin', json.datos.token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"fichapp_super\",\n  \"clave\": \"Super2026*\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Resumen Global SaaS",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_superadmin}}" }],
+        "url": "{{base_url}}/api/v1/backoffice/resumen"
+      }
+    },
+    {
+      "name": "3. Listar Academias",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_superadmin}}" }],
+        "url": "{{base_url}}/api/v1/backoffice/academias"
+      }
+    },
+    {
+      "name": "4. Crear Academia con Administrador Inicial",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_academia', json.datos.id);",
+              "  if (json.datos.administrador_inicial) {",
+              "    pm.collectionVariables.set('id_admin', json.datos.administrador_inicial.id);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token_superadmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/v1/backoffice/academias",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Academia Barquisimeto FC\",\n  \"documento_fiscal\": \"J-50123456-8\",\n  \"telefono\": \"04141234567\",\n  \"correo\": \"info@bqtofc.com\",\n  \"zona_horaria\": \"America/Caracas\",\n  \"admin_inicial\": {\n    \"nombre\": \"María\",\n    \"apellido\": \"Pérez\",\n    \"tipo_cedula\": \"V\",\n    \"cedula\": \"23456789\",\n    \"nombre_usuario\": \"bqto_admin\",\n    \"clave\": \"Admin2026*\",\n    \"correo\": \"maria@bqtofc.com\",\n    \"telefono\": \"04127654321\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Detalle de Academia y sus Administradores",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_superadmin}}" }],
+        "url": "{{base_url}}/api/v1/backoffice/academias/{{id_academia}}"
+      }
+    },
+    {
+      "name": "6. Actualizar Academia",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token_superadmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/v1/backoffice/academias/{{id_academia}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Academia Barquisimeto FC\",\n  \"documento_fiscal\": \"J-50123456-8\",\n  \"telefono\": \"04241234567\",\n  \"correo\": \"contacto@bqtofc.com\",\n  \"zona_horaria\": \"America/Caracas\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Cambiar Estado de Academia",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token_superadmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/v1/backoffice/academias/{{id_academia}}/estado",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"suspendido\",\n  \"motivo\": \"Revisión administrativa\"\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Restablecer Contraseña de Administrador",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token_superadmin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{base_url}}/api/v1/backoffice/academias/{{id_academia}}/administradores/{{id_admin}}/clave",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"clave_nueva\": \"NuevaClave2026*\",\n  \"cerrar_sesiones\": true,\n  \"motivo\": \"Soporte técnico solicitado\"\n}"
+        }
+      }
+    },
+    {
+      "name": "9. Auditoría Global Cross-Tenant",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_superadmin}}" }],
+        "url": "{{base_url}}/api/v1/backoffice/auditoria?limite=30"
+      }
+    }
+  ]
+}

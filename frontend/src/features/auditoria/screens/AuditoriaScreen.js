@@ -11,10 +11,13 @@ import { useTheme } from '../../../shared/theme/ThemeContext';
 import { AuditoriaDetalleModal } from '../components/AuditoriaDetalleModal';
 import { useAuditoria } from '../hooks/useAuditoria';
 import {
+  construirResumenTarjeta,
   formatearAccionLegible,
   formatearEntidadLegible,
   formatearFechaHoraAuditoria,
   obtenerCategoriaEntidad,
+  obtenerInicialesResponsable,
+  obtenerNombreResponsable,
   obtenerVarianteBadgeAccion,
 } from '../validators/auditoriaFormatter';
 
@@ -48,7 +51,7 @@ export function AuditoriaScreen() {
   });
 
   const opcionesEntidad = useMemo(() => {
-    const base = [{ valor: '', etiqueta: 'Todas las entidades' }];
+    const base = [{ valor: '', etiqueta: 'Todas las secciones' }];
     return base.concat(
       entidadesDisponibles.map((ent) => ({
         valor: ent,
@@ -71,16 +74,16 @@ export function AuditoriaScreen() {
         return true;
       }
 
-      const usuario = `${item.usuario_nombre || ''} ${item.usuario_apellido || ''} ${item.nombre_usuario || ''}`.toLowerCase();
-      const meta = JSON.stringify(item.metadatos || {}).toLowerCase();
-      const accion = String(item.accion || '').toLowerCase();
+      const usuario = obtenerNombreResponsable(item).toLowerCase();
+      const titulo = formatearAccionLegible(item.accion).toLowerCase();
       const entidad = formatearEntidadLegible(item.tipo_entidad).toLowerCase();
+      const resumen = construirResumenTarjeta(item).toLowerCase();
 
       return (
         usuario.includes(termino) ||
-        accion.includes(termino) ||
+        titulo.includes(termino) ||
         entidad.includes(termino) ||
-        meta.includes(termino)
+        resumen.includes(termino)
       );
     });
   }, [registros, dominioFiltro, busqueda]);
@@ -89,15 +92,15 @@ export function AuditoriaScreen() {
     <View style={[styles.pantalla, { backgroundColor: colors.bgCanvas }]}>
       <ScreenHeader
         variante="compact"
-        titulo="Bitácora de auditoría"
-        subtitulo={`${total} eventos inmutables registrados`}
+        titulo="Bitácora de actividad"
+        subtitulo={`${total} movimientos registrados`}
         onVolver={() => router.navigate('/(app)/gestion')}
       />
 
       <SearchFilterBar
         busqueda={busqueda}
         onCambiarBusqueda={setBusqueda}
-        placeholder="Buscar por acción, usuario o detalle..."
+        placeholder="Buscar por acción, persona o detalle..."
         filtros={FILTROS_DOMINIO}
         filtroActivo={dominioFiltro}
         onCambiarFiltro={setDominioFiltro}
@@ -106,13 +109,13 @@ export function AuditoriaScreen() {
             valor={entidadFiltro}
             opciones={opcionesEntidad}
             onSeleccionar={setEntidadFiltro}
-            tituloModal="Filtrar por entidad"
+            tituloModal="Filtrar por sección"
           />
         }
       />
 
       {cargando ? (
-        <StateView estado="loading" titulo="Cargando bitácora de auditoría..." />
+        <StateView estado="loading" titulo="Cargando historial de movimientos..." />
       ) : error ? (
         <StateView
           estado="error"
@@ -136,38 +139,31 @@ export function AuditoriaScreen() {
           ListEmptyComponent={
             <StateView
               estado="empty"
-              titulo="Sin registros en esta vista"
-              mensaje="Las operaciones críticas de seguridad, deporte y finanzas aparecerán aquí cronológicamente."
+              titulo="Sin movimientos en esta vista"
+              mensaje="Las acciones importantes realizadas en la academia aparecerán aquí ordenadas por fecha."
             />
           }
           renderItem={({ item }) => {
             const badge = obtenerVarianteBadgeAccion(item.accion);
-            const usuario =
-              [item.usuario_nombre, item.usuario_apellido].filter(Boolean).join(' ') ||
-              item.nombre_usuario ||
-              'Sistema';
-            const entidadTexto = formatearEntidadLegible(item.tipo_entidad);
-            const iniciales = entidadTexto.slice(0, 2).toUpperCase();
+            const responsable = obtenerNombreResponsable(item);
+            const inicialesUsuario = obtenerInicialesResponsable(item);
+            const resumen = construirResumenTarjeta(item);
 
             return (
               <DataCard
-                iniciales={iniciales}
+                iniciales={inicialesUsuario}
                 titulo={formatearAccionLegible(item.accion)}
-                subtitulo={`${usuario} · ${formatearFechaHoraAuditoria(item.creado_en)}`}
+                subtitulo={`Por ${responsable}`}
                 badgeEtiqueta={badge.etiqueta}
                 badgeVariante={badge.variante}
                 datosClave={[
-                  { id: 'ent', etiqueta: 'Entidad', valor: entidadTexto },
-                  {
-                    id: 'id',
-                    etiqueta: 'Ref.',
-                    valor: String(item.id_entidad || '').slice(0, 8),
-                  },
+                  { id: 'fecha', etiqueta: 'Fecha', valor: formatearFechaHoraAuditoria(item.creado_en) },
+                  { id: 'resumen', etiqueta: 'Detalle', valor: resumen },
                 ]}
                 acciones={[
                   {
                     id: 'detalle',
-                    etiqueta: 'Ver metadatos',
+                    etiqueta: 'Ver detalle',
                     variante: 'primario',
                     onPress: () => setRegistroDetalle(item),
                   },

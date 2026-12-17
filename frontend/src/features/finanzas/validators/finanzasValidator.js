@@ -1,3 +1,8 @@
+import {
+  esMismoDiaLocal,
+  formatearFechaVE,
+} from '../../../shared/utils/dateFormatter';
+
 export const OPCIONES_CONCEPTO = [
   { valor: 'mensualidad', etiqueta: 'Mensualidad' },
   { valor: 'inscripcion', etiqueta: 'Inscripción' },
@@ -139,35 +144,14 @@ export function formatearTasa(valor) {
 }
 
 export function formatearFechaCorta(fechaIso) {
-  if (!fechaIso) {
-    return '—';
-  }
-  const base = String(fechaIso).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) {
-    return base;
-  }
-  const [anio, mes, dia] = base.split('-');
-  return `${dia}/${mes}/${anio}`;
+  return formatearFechaVE(fechaIso);
 }
 
 export function esTasaSincronizadaHoy(tasa) {
   if (!tasa || tasa.fuente !== 'BCV_API') {
     return false;
   }
-  const referencia = String(tasa.creado_en || tasa.vigente_desde || '');
-  if (!referencia) {
-    return false;
-  }
-  const fechaTasa = new Date(referencia);
-  if (Number.isNaN(fechaTasa.getTime())) {
-    return false;
-  }
-  const hoy = new Date();
-  return (
-    fechaTasa.getFullYear() === hoy.getFullYear() &&
-    fechaTasa.getMonth() === hoy.getMonth() &&
-    fechaTasa.getDate() === hoy.getDate()
-  );
+  return esMismoDiaLocal(tasa.creado_en || tasa.vigente_desde);
 }
 
 export function validarTasaManual(valores) {

@@ -6,8 +6,13 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\ErrorCodes;
+use App\Core\ExcepcionApi;
 use App\Core\Respuesta;
+use App\DTOs\ActualizarPerfilDTO;
+use App\DTOs\CambiarClaveDTO;
 use App\DTOs\LoginDTO;
+use App\Repositories\AuditoriaRepository;
 use App\Repositories\RateLimitRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
@@ -23,8 +28,9 @@ function resolverAuthService(): AuthService
     $sesionRepo = new SesionTokenRepository($pdo);
     $rateLimitRepo = new RateLimitRepository($pdo);
     $rateLimitService = new RateLimitService($rateLimitRepo);
+    $auditoriaRepo = new AuditoriaRepository($pdo);
 
-    return new AuthService($usuarioRepo, $sesionRepo, $rateLimitService, $db);
+    return new AuthService($usuarioRepo, $sesionRepo, $rateLimitService, $db, $auditoriaRepo);
 }
 
 function login(array $peticion, ?AuthService $authService = null): void
@@ -55,4 +61,46 @@ function perfil(array $peticion): void
 {
     $usuario = Auth::obtenerUsuario() ?? ($peticion['usuario'] ?? []);
     Respuesta::exito($usuario, 200);
+}
+
+function actualizarPerfil(array $peticion, ?AuthService $authService = null): void
+{
+    $authService ??= resolverAuthService();
+    $idUsuario = Auth::id();
+
+    if ($idUsuario === null) {
+        throw new ExcepcionApi(
+            'Sesión de usuario inválida.',
+            ErrorCodes::TOKEN_INVALIDO_O_EXPIRADO,
+            401
+        );
+    }
+
+    $dto = ActualizarPerfilDTO::desdePeticion($peticion['body'] ?? []);
+    $perfilActualizado = $authService->actualizarPerfilPropio($idUsuario, $dto);
+
+    Respuesta::exito($perfilActualizado, 200);
+}
+
+function cambiarClave(array $peticion, ?AuthService $authService = null): void
+{
+    $authService ??= resolverAuthService();
+    $idUsuario = Auth::id();
+
+    if ($idUsuario === null) {
+        throw new ExcepcionApi(
+            'Sesión de usuario inválida.',
+            ErrorCodes::TOKEN_INVALIDO_O_EXPIRADO,
+            401
+        );
+    }
+
+    $dto = CambiarClaveDTO::desdePeticion($peticion['body'] ?? []);
+    $resultado = $authService->cambiarClavePropia(
+        $idUsuario,
+        $dto,
+        (string)($peticion['token_bearer'] ?? '')
+    );
+
+    Respuesta::exito($resultado, 200);
 }
