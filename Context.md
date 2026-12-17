@@ -209,6 +209,7 @@ frontend/
     │       ├── DataCard.js                    # Tarjeta estándar de 3 zonas y máx. 2 acciones
     │       ├── FloatingActionButton.js        # Botón flotante único (+) en #26D3B4
     │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición
+    │       ├── DatePicker.js                  # Calendario modal reutilizable (días, mes/año, rangos)
     │       └── ToggleCheck.js                 # Casilla booleana reutilizable para formularios
     └── features/                              # Módulos de negocio aislados
         ├── auth/

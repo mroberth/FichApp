@@ -21,7 +21,7 @@ final readonly class CrearTemporadaDTO
 
     public static function desdePeticion(array $payload): self
     {
-        $nombre = trim((string)($payload['nombre'] ?? ''));
+        $anioActual = (int)date('Y');
         $anio = (int)($payload['anio'] ?? 0);
         $periodo = strtolower(trim((string)($payload['periodo'] ?? '')));
         $esActiva = (bool)($payload['es_activa'] ?? false);
@@ -30,31 +30,32 @@ final readonly class CrearTemporadaDTO
             ? trim((string)$payload['fecha_fin'])
             : null;
 
-        if ($nombre === '' || mb_strlen($nombre) > 50) {
+        if ($anio < $anioActual) {
             throw new ExcepcionApi(
-                'El nombre de la temporada es obligatorio y no puede exceder 50 caracteres.',
+                "El año de la temporada no puede ser anterior al año actual ({$anioActual}).",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
         }
 
-        if ($anio < 2020) {
+        if (!in_array($periodo, ['apertura', 'clausura'], true)) {
             throw new ExcepcionApi(
-                'El año de la temporada debe ser mayor o igual a 2020.',
-                ErrorCodes::DATOS_INVALIDOS,
-                422
-            );
-        }
-
-        if (!in_array($periodo, ['apertura', 'clausura', 'anual'], true)) {
-            throw new ExcepcionApi(
-                "El período debe ser 'apertura', 'clausura' o 'anual'.",
+                "El período debe ser 'apertura' o 'clausura'.",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
         }
 
         $fechaInicio = self::validarFecha($fechaInicioRaw, 'fecha_inicio');
+        $fechaMinimaPermitida = sprintf('%04d-01-01', $anioActual);
+        if ($fechaInicio < $fechaMinimaPermitida) {
+            throw new ExcepcionApi(
+                "La fecha de inicio debe ser a partir del 1 de enero de {$anioActual}.",
+                ErrorCodes::DATOS_INVALIDOS,
+                422
+            );
+        }
+
         $fechaFin = $fechaFinRaw !== null ? self::validarFecha($fechaFinRaw, 'fecha_fin') : null;
 
         if ($fechaFin !== null && $fechaFin < $fechaInicio) {
@@ -64,6 +65,9 @@ final readonly class CrearTemporadaDTO
                 422
             );
         }
+
+        $etiquetaPeriodo = $periodo === 'apertura' ? 'Apertura' : 'Clausura';
+        $nombre = "Torneo {$etiquetaPeriodo} {$anio}";
 
         return new self(
             nombre: $nombre,

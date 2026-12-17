@@ -33,7 +33,7 @@ import { useDeportivoHub } from '../hooks/useDeportivoHub';
 import {
   ETIQUETA_GENERO,
   ETIQUETA_MODALIDAD_CORTA,
-  ETIQUETA_PERIODO,
+  ETIQUETA_PERIODO_SEMESTRE,
   ETIQUETA_ROL_TECNICO,
   formatearFechaCorta,
 } from '../validators/estructuraValidator';
@@ -125,8 +125,8 @@ export function DeportivoHubScreen() {
     }
 
     const { temporadaActiva } = resumenAdmin;
-    const periodoTexto = temporadaActiva
-      ? ETIQUETA_PERIODO[temporadaActiva.periodo] || temporadaActiva.periodo
+    const semestreTexto = temporadaActiva
+      ? ETIQUETA_PERIODO_SEMESTRE[temporadaActiva.periodo] || `Año ${temporadaActiva.anio}`
       : '';
     const inicioTexto = temporadaActiva ? formatearFechaCorta(temporadaActiva.fecha_inicio) : '';
 
@@ -190,7 +190,7 @@ export function DeportivoHubScreen() {
                   numberOfLines={1}
                 >
                   {temporadaActiva
-                    ? `${periodoTexto} ${temporadaActiva.anio} (inicio ${inicioTexto})`
+                    ? `${semestreTexto}, inicio ${inicioTexto}`
                     : 'Configura o activa un ciclo deportivo vigente'}
                 </Text>
               </View>

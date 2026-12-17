@@ -1,26 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, CalendarCheck, Hash, Tag } from 'lucide-react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Trophy } from 'lucide-react-native';
+import { DatePicker } from '../../../shared/components/DatePicker';
 import { FormModal } from '../../../shared/components/FormModal';
-import { Input } from '../../../shared/components/Input';
 import { Select } from '../../../shared/components/Select';
 import { ToggleCheck } from '../../../shared/components/ToggleCheck';
+import { RADIUS, SPACING, TABULAR_NUMS, TYPOGRAPHY } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
 import {
-  MAX_ANIO,
-  MAX_FECHA_ISO,
-  MAX_NOMBRE_ESTRUCTURA,
+  construirNombreTemporada,
+  construirOpcionesAnioTemporada,
+  obtenerAnioActual,
+  obtenerFechaMinimaTemporada,
   OPCIONES_PERIODO,
-  sanitizarAnio,
-  sanitizarFechaIso,
-  sanitizarNombreTemporada,
   validarFormularioTemporada,
 } from '../validators/estructuraValidator';
 
 function crearEstadoInicial() {
+  const mesActual = new Date().getMonth();
   return {
-    nombre: '',
-    anio: String(new Date().getFullYear()),
-    periodo: 'apertura',
+    anio: String(obtenerAnioActual()),
+    periodo: mesActual >= 6 ? 'clausura' : 'apertura',
     fechaInicio: '',
     fechaFin: '',
     esActiva: false,
@@ -36,10 +36,14 @@ export function TemporadaFormModal({
 }) {
   const { colors } = useTheme();
   const modoEdicion = Boolean(temporadaEditar);
+  const anioActual = obtenerAnioActual();
+  const fechaMinimaTemporada = obtenerFechaMinimaTemporada();
 
   const [valores, setValores] = useState(crearEstadoInicial);
   const [tocado, setTocado] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
+
+  const opcionesAnio = useMemo(() => construirOpcionesAnioTemporada(6), []);
 
   useEffect(() => {
     if (!visible) {
@@ -50,10 +54,14 @@ export function TemporadaFormModal({
     setTocado({});
 
     if (temporadaEditar) {
+      const periodoNormalizado =
+        temporadaEditar.periodo === 'clausura' ? 'clausura' : 'apertura';
+      const anioEditado = Number(temporadaEditar.anio || anioActual);
+      const anioSeguro = anioEditado >= anioActual ? String(anioEditado) : String(anioActual);
+
       setValores({
-        nombre: temporadaEditar.nombre || '',
-        anio: temporadaEditar.anio ? String(temporadaEditar.anio) : '',
-        periodo: temporadaEditar.periodo || 'apertura',
+        anio: anioSeguro,
+        periodo: periodoNormalizado,
         fechaInicio: temporadaEditar.fecha_inicio
           ? String(temporadaEditar.fecha_inicio).slice(0, 10)
           : '',
@@ -65,13 +73,35 @@ export function TemporadaFormModal({
     } else {
       setValores(crearEstadoInicial());
     }
-  }, [visible, temporadaEditar]);
+  }, [visible, temporadaEditar, anioActual]);
+
+  const nombreGenerado = useMemo(
+    () => construirNombreTemporada(valores.periodo, valores.anio),
+    [valores.periodo, valores.anio]
+  );
 
   const validacion = useMemo(() => validarFormularioTemporada(valores), [valores]);
 
+  const fechaSugeridaInicio = useMemo(() => {
+    const mes = valores.periodo === 'clausura' ? '07' : '01';
+    return `${valores.anio || anioActual}-${mes}-01`;
+  }, [valores.anio, valores.periodo, anioActual]);
+
+  const fechaSugeridaFin = useMemo(() => {
+    if (valores.fechaInicio) {
+      return valores.fechaInicio;
+    }
+    const mes = valores.periodo === 'clausura' ? '12' : '06';
+    return `${valores.anio || anioActual}-${mes}-01`;
+  }, [valores.fechaInicio, valores.anio, valores.periodo, anioActual]);
+
   const actualizarCampo = (campo, valor) => {
     setValores((prev) => ({ ...prev, [campo]: valor }));
-    setTocado((prev) => ({ ...prev, [campo]: true }));
+    setTocado((prev) => ({
+      ...prev,
+      [campo]: true,
+      ...(campo === 'fechaInicio' && prev.fechaFin ? { fechaFin: true } : {}),
+    }));
     if (errorGeneral) {
       setErrorGeneral('');
     }
@@ -81,7 +111,6 @@ export function TemporadaFormModal({
 
   const manejarGuardar = async () => {
     setTocado({
-      nombre: true,
       anio: true,
       periodo: true,
       fechaInicio: true,
@@ -93,7 +122,7 @@ export function TemporadaFormModal({
     }
 
     const basePayload = {
-      nombre: valores.nombre.trim(),
+      nombre: nombreGenerado,
       anio: Number(valores.anio),
       periodo: valores.periodo,
       fecha_inicio: valores.fechaInicio.trim(),
@@ -120,8 +149,8 @@ export function TemporadaFormModal({
       titulo={modoEdicion ? 'Editar temporada' : 'Nueva temporada'}
       subtitulo={
         modoEdicion
-          ? 'Actualiza el nombre, período o vigencia del ciclo deportivo.'
-          : 'Define un ciclo deportivo para organizar planteles y asistencia.'
+          ? 'Actualiza el torneo, año o fechas de este ciclo deportivo.'
+          : 'El nombre se genera automáticamente según el torneo y el año.'
       }
       errorGeneral={errorGeneral}
       textoGuardar={modoEdicion ? 'Guardar cambios' : 'Crear temporada'}
@@ -130,70 +159,75 @@ export function TemporadaFormModal({
       onGuardar={manejarGuardar}
       onCerrar={onCerrar}
     >
-      <Input
-        etiqueta="Nombre de la temporada"
-        valor={valores.nombre}
-        onChangeText={(texto) => actualizarCampo('nombre', sanitizarNombreTemporada(texto))}
-        placeholder="Ej. Torneo Apertura 2026"
-        regla="Nombre identificador único en la academia. Máximo 50 caracteres."
-        error={tocado.nombre ? validacion.errores.nombre : ''}
-        maxLength={MAX_NOMBRE_ESTRUCTURA}
-        mostrarContador
-        autoCapitalize="words"
-        deshabilitado={guardando}
-        iconoIzquierdo={<Tag size={18} strokeWidth={1.75} color={colors.textMuted} />}
-      />
-
-      <Input
-        etiqueta="Año"
-        valor={valores.anio}
-        onChangeText={(texto) => actualizarCampo('anio', sanitizarAnio(texto))}
-        placeholder="Ej. 2026"
-        regla="Año calendario de 4 dígitos desde 2020 en adelante."
-        error={tocado.anio ? validacion.errores.anio : ''}
-        maxLength={MAX_ANIO}
-        mostrarContador
-        keyboardType="numeric"
-        deshabilitado={guardando}
-        iconoIzquierdo={<Hash size={18} strokeWidth={1.75} color={colors.textMuted} />}
-      />
+      <View
+        style={[
+          styles.vistaPrevia,
+          {
+            backgroundColor: colors.bgSubtle,
+            borderColor: colors.borderSubtle,
+          },
+        ]}
+      >
+        <View style={[styles.iconoPrevia, { backgroundColor: colors.brandPrimarySoft }]}>
+          <Trophy size={18} strokeWidth={1.75} color={colors.brandInteractive} />
+        </View>
+        <View style={styles.textosPrevia}>
+          <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+            Temporada a registrar
+          </Text>
+          <Text style={[TYPOGRAPHY.cardTitle, TABULAR_NUMS, { color: colors.textPrimary }]}>
+            {nombreGenerado}
+          </Text>
+        </View>
+      </View>
 
       <Select
-        etiqueta="Período"
+        etiqueta="Torneo"
         valor={valores.periodo}
         opciones={OPCIONES_PERIODO}
         onSeleccionar={(periodo) => actualizarCampo('periodo', periodo)}
         error={tocado.periodo ? validacion.errores.periodo : ''}
-        tituloModal="Período de la temporada"
+        regla="Apertura (ene a jun) o Clausura (jul a dic), estándar FVF."
+        tituloModal="Seleccionar torneo"
         deshabilitado={guardando}
       />
 
-      <Input
+      <Select
+        etiqueta="Año del torneo"
+        valor={valores.anio}
+        opciones={opcionesAnio}
+        onSeleccionar={(anio) => actualizarCampo('anio', anio)}
+        error={tocado.anio ? validacion.errores.anio : ''}
+        regla={`Disponible desde ${anioActual} en adelante.`}
+        tituloModal="Año de la temporada"
+        deshabilitado={guardando}
+      />
+
+      <DatePicker
         etiqueta="Fecha de inicio"
         valor={valores.fechaInicio}
-        onChangeText={(texto) => actualizarCampo('fechaInicio', sanitizarFechaIso(texto))}
-        placeholder="2026-01-15"
-        regla="Formato AAAA-MM-DD. Los guiones se completan al escribir."
+        onSeleccionar={(fecha) => actualizarCampo('fechaInicio', fecha)}
+        placeholder="Seleccionar fecha de inicio"
+        fechaMinima={fechaMinimaTemporada}
+        fechaSugerida={fechaSugeridaInicio}
+        regla={`Desde el 1 de enero de ${anioActual} en adelante.`}
         error={tocado.fechaInicio ? validacion.errores.fechaInicio : ''}
-        maxLength={MAX_FECHA_ISO}
-        mostrarContador
-        keyboardType="numeric"
+        tituloModal="Fecha de inicio"
         deshabilitado={guardando}
-        iconoIzquierdo={<Calendar size={18} strokeWidth={1.75} color={colors.textMuted} />}
       />
 
-      <Input
+      <DatePicker
         etiqueta="Fecha de cierre (opcional)"
         valor={valores.fechaFin}
-        onChangeText={(texto) => actualizarCampo('fechaFin', sanitizarFechaIso(texto))}
-        placeholder="2026-06-30"
-        regla="Opcional. Formato AAAA-MM-DD, igual o posterior al inicio."
+        onSeleccionar={(fecha) => actualizarCampo('fechaFin', fecha)}
+        placeholder="Sin fecha de cierre definida"
+        opcional
+        fechaMinima={valores.fechaInicio || fechaMinimaTemporada}
+        fechaSugerida={fechaSugeridaFin}
+        regla="Opcional. Déjala vacía si la liga aún no confirma el cierre."
         error={tocado.fechaFin ? validacion.errores.fechaFin : ''}
-        maxLength={MAX_FECHA_ISO}
-        mostrarContador
-        keyboardType="numeric"
+        tituloModal="Fecha de cierre"
         deshabilitado={guardando}
-        iconoIzquierdo={<CalendarCheck size={18} strokeWidth={1.75} color={colors.textMuted} />}
       />
 
       {!modoEdicion ? (
@@ -208,3 +242,26 @@ export function TemporadaFormModal({
     </FormModal>
   );
 }
+
+const styles = StyleSheet.create({
+  vistaPrevia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  iconoPrevia: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textosPrevia: {
+    flex: 1,
+    gap: 2,
+  },
+});

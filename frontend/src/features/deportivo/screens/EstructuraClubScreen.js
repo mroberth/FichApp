@@ -30,7 +30,7 @@ import {
   ETIQUETA_GENERO,
   ETIQUETA_MODALIDAD,
   ETIQUETA_MODALIDAD_CORTA,
-  ETIQUETA_PERIODO,
+  ETIQUETA_PERIODO_SEMESTRE,
   formatearFechaCorta,
 } from '../validators/estructuraValidator';
 
@@ -40,7 +40,6 @@ const FILTROS_PERIODO = [
   { valor: 'todos', etiqueta: 'Todos' },
   { valor: 'apertura', etiqueta: 'Apertura' },
   { valor: 'clausura', etiqueta: 'Clausura' },
-  { valor: 'anual', etiqueta: 'Anual' },
 ];
 
 const OPCIONES_ESTADO_TEMPORADA = [
@@ -382,7 +381,7 @@ export function EstructuraClubScreen() {
 
   const renderizarTarjetaTemporada = ({ item }) => {
     const activa = esTemporadaActiva(item);
-    const periodoTexto = ETIQUETA_PERIODO[item.periodo] || item.periodo;
+    const semestreTexto = ETIQUETA_PERIODO_SEMESTRE[item.periodo] || `Año ${item.anio}`;
     const inicio = formatearFechaCorta(item.fecha_inicio) || 'Sin fecha';
     const cierre = item.fecha_fin ? formatearFechaCorta(item.fecha_fin) : 'Sin cierre definido';
 
@@ -390,7 +389,7 @@ export function EstructuraClubScreen() {
       <DataCard
         iniciales={String(item.anio || '').slice(-2) || 'TM'}
         titulo={item.nombre}
-        subtitulo={`Período ${periodoTexto}, ${item.anio}`}
+        subtitulo={semestreTexto}
         badgeEtiqueta={activa ? 'Activa' : 'Inactiva'}
         badgeVariante={activa ? 'exito' : 'neutro'}
         onBadgePress={() => solicitarActivarTemporada(item)}

@@ -5,20 +5,49 @@ export const MAX_FECHA_ISO = 10;
 export const OPCIONES_PERIODO = [
   {
     valor: 'apertura',
-    etiqueta: 'Apertura',
-    descripcion: 'Primer semestre o torneo inicial del ciclo',
+    etiqueta: 'Torneo Apertura',
+    descripcion: 'Primer semestre del año (enero a junio)',
   },
   {
     valor: 'clausura',
-    etiqueta: 'Clausura',
-    descripcion: 'Segundo semestre o torneo de cierre del ciclo',
-  },
-  {
-    valor: 'anual',
-    etiqueta: 'Anual',
-    descripcion: 'Temporada completa durante todo el año',
+    etiqueta: 'Torneo Clausura',
+    descripcion: 'Segundo semestre del año (julio a diciembre)',
   },
 ];
+
+export const ETIQUETA_PERIODO_SEMESTRE = {
+  apertura: 'Primer semestre (Ene a Jun)',
+  clausura: 'Segundo semestre (Jul a Dic)',
+  anual: 'Ciclo anual',
+};
+
+export function obtenerAnioActual() {
+  return new Date().getFullYear();
+}
+
+export function obtenerFechaMinimaTemporada() {
+  return `${obtenerAnioActual()}-01-01`;
+}
+
+export function construirNombreTemporada(periodo, anio) {
+  const etiqueta = periodo === 'clausura' ? 'Clausura' : 'Apertura';
+  const anioTexto = String(anio || '').trim();
+  return anioTexto ? `Torneo ${etiqueta} ${anioTexto}` : `Torneo ${etiqueta}`;
+}
+
+export function construirOpcionesAnioTemporada(cantidadAnios = 6) {
+  const anioActual = obtenerAnioActual();
+  const opciones = [];
+  for (let i = 0; i < cantidadAnios; i += 1) {
+    const anio = anioActual + i;
+    opciones.push({
+      valor: String(anio),
+      etiqueta: String(anio),
+      descripcion: i === 0 ? 'Año en curso' : `Ciclo ${anio}`,
+    });
+  }
+  return opciones;
+}
 
 export const OPCIONES_MODALIDAD = [
   {
@@ -142,7 +171,8 @@ export function formatearFechaCorta(fechaIso) {
 }
 
 export function validarFormularioTemporada(valores) {
-  const nombre = String(valores.nombre || '').trim();
+  const anioActual = obtenerAnioActual();
+  const fechaMinima = obtenerFechaMinimaTemporada();
   const anioStr = String(valores.anio || '').trim();
   const anioNum = Number(anioStr);
   const periodo = String(valores.periodo || '').trim();
@@ -150,38 +180,33 @@ export function validarFormularioTemporada(valores) {
   const fechaFin = String(valores.fechaFin || '').trim();
 
   const errores = {
-    nombre: '',
     anio: '',
     periodo: '',
     fechaInicio: '',
     fechaFin: '',
   };
 
-  if (!nombre) {
-    errores.nombre = 'El nombre de la temporada es obligatorio.';
-  } else if (nombre.length > MAX_NOMBRE_ESTRUCTURA) {
-    errores.nombre = `No puede exceder ${MAX_NOMBRE_ESTRUCTURA} caracteres.`;
-  }
-
   if (!anioStr) {
-    errores.anio = 'El año es obligatorio.';
-  } else if (!/^\d{4}$/.test(anioStr) || anioNum < 2020) {
-    errores.anio = 'Ingresa un año válido desde 2020 en adelante.';
+    errores.anio = 'Selecciona el año del torneo.';
+  } else if (!/^\d{4}$/.test(anioStr) || anioNum < anioActual) {
+    errores.anio = `El año no puede ser anterior a ${anioActual}.`;
   }
 
-  if (!['apertura', 'clausura', 'anual'].includes(periodo)) {
-    errores.periodo = 'Selecciona un período válido.';
+  if (!['apertura', 'clausura'].includes(periodo)) {
+    errores.periodo = 'Selecciona Torneo Apertura o Torneo Clausura.';
   }
 
   if (!fechaInicio) {
-    errores.fechaInicio = 'La fecha de inicio es obligatoria.';
+    errores.fechaInicio = 'Selecciona la fecha de inicio.';
   } else if (!esFechaIsoValida(fechaInicio)) {
-    errores.fechaInicio = 'Usa una fecha real en formato AAAA-MM-DD.';
+    errores.fechaInicio = 'Selecciona una fecha de inicio válida.';
+  } else if (fechaInicio < fechaMinima) {
+    errores.fechaInicio = `Debe ser a partir del 1 de enero de ${anioActual}.`;
   }
 
   if (fechaFin) {
     if (!esFechaIsoValida(fechaFin)) {
-      errores.fechaFin = 'Usa una fecha real en formato AAAA-MM-DD.';
+      errores.fechaFin = 'Selecciona una fecha de cierre válida.';
     } else if (!errores.fechaInicio && fechaFin < fechaInicio) {
       errores.fechaFin = 'La fecha de cierre no puede ser anterior al inicio.';
     }
