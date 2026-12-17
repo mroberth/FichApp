@@ -401,4 +401,45 @@ final class RepresentanteServiceTest extends TestCase
 
         $this->servicio->crear($dto, 'tenant-uuid-1', 'admin-uuid-1');
     }
+
+    public function testVincularRechazaSegundaMadreOPadreParaMismoAtleta(): void
+    {
+        $rep2Uuid = '11111111-1111-1111-1111-111111111112';
+        $jugadorUuid = '22222222-2222-2222-2222-222222222221';
+
+        $dto = VincularRepresentanteDTO::desdePeticion([
+            'id_representante' => $rep2Uuid,
+            'parentesco' => 'madre',
+            'es_contacto_principal' => true
+        ]);
+
+        $this->jugadorRepo->method('buscarPorIdYAcademia')
+            ->with($jugadorUuid, 'tenant-uuid-1')
+            ->willReturn(['id' => $jugadorUuid, 'id_academia' => 'tenant-uuid-1']);
+
+        $this->representanteRepo->method('buscarPorIdYAcademia')
+            ->with($rep2Uuid, 'tenant-uuid-1')
+            ->willReturn(['id' => $rep2Uuid, 'id_academia' => 'tenant-uuid-1']);
+
+        $this->vinculoRepo->method('buscarVinculo')->willReturn(null);
+        $this->vinculoRepo->method('buscarPorParentescoYJugador')
+            ->with($jugadorUuid, 'madre', 'tenant-uuid-1', null)
+            ->willReturn([
+                'id' => 'vinculo-existente',
+                'id_representante' => '11111111-1111-1111-1111-111111111111',
+                'parentesco' => 'madre',
+                'nombre' => 'María',
+                'apellido' => 'Morales'
+            ]);
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(409);
+
+        try {
+            $this->servicio->vincularAJugador($jugadorUuid, $dto, 'tenant-uuid-1', 'admin-uuid-1');
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::CONFLICTO_REGISTRO, $e->obtenerCodigoError());
+            throw $e;
+        }
+    }
 }

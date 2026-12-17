@@ -17,7 +17,7 @@ export function useAtletas() {
 
   const consulta = useQuery({
     queryKey: ['atletas', idAcademia],
-    queryFn: () => atletaService.listar({ limite: 100, offset: 0 }),
+    queryFn: () => atletaService.listarTodos(),
     enabled: Boolean(usuario?.id_academia && esAdmin),
     staleTime: 60 * 1000,
   });

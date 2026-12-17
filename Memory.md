@@ -81,7 +81,7 @@ Este documento registra los acuerdos técnicos definitivos y el progreso actual 
   - [x] **Módulo 3 — Gestión · Personal y Accesos (`src/features/usuarios/`):** `usuarioService`, `usuarioValidator`, `useUsuarios`, `UsuarioFormModal` (edición completa incl. cédula y usuario, debounce 400ms contra `/disponibilidad`, prefijos VE), `PersonalScreen` (`ListCrudScreen`) y Hub `Gestión`.
   - [ ] **Módulo 4 — Hub Deportivo (`frontend/`):**
     - [x] **4.1:** Hub Deportivo (Admin y vista Planteles Entrenador) + Estructura del Club (Temporadas, Categorías Campo/Sala y Equipos) en `src/features/deportivo/` y rutas `deportivo` / `estructura` *(flujo base validado; revisión exhaustiva de validaciones pendiente)*.
-    - [ ] **4.2:** Atletas y Ficha Médica satélite (`UPSERT`).
+    - [x] **4.2:** Atletas y Ficha Médica satélite (`UPSERT`) en `src/features/atletas/` y ruta `atletas` (cédula opcional `V/E/P`, edad 3–80 años con `DatePicker`, debounce 400ms y fix de teclado en `FormModal` para Android).
     - [ ] **4.3:** Representantes y Vínculos Familiares N:M.
     - [ ] **4.4:** Conformación de Planteles (Base/Refuerzos/Dorsales `10B`) y Cuerpo Técnico.
   - [ ] **Módulo 5 — Backoffice SaaS (`superadmin`, gestión global de academias — fase final).**

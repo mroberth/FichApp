@@ -76,9 +76,15 @@ final readonly class CrearRepresentanteDTO
             );
         }
 
-        if ($cedula === '' || !preg_match('/^[a-zA-Z0-9]{4,20}$/', $cedula)) {
+        $maxDocumento = in_array($tipoCedula, ['J', 'P'], true) ? 9 : 8;
+        $patronDocumento = $tipoCedula === 'P'
+            ? '/^[a-zA-Z0-9]{5,' . $maxDocumento . '}$/'
+            : '/^[0-9]{5,' . $maxDocumento . '}$/';
+
+        if ($cedula === '' || !preg_match($patronDocumento, $cedula)) {
+            $unidad = $tipoCedula === 'P' ? 'caracteres alfanuméricos' : 'dígitos numéricos';
             throw new ExcepcionApi(
-                'La cédula debe contener entre 4 y 20 caracteres alfanuméricos sin espacios ni guiones.',
+                "El documento debe contener entre 5 y {$maxDocumento} {$unidad} sin espacios ni guiones.",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );

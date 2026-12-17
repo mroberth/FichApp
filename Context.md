@@ -178,6 +178,7 @@ frontend/
 │       ├── index.js                           # Pestaña Inicio (DashboardScreen Admin / Entrenador)
 │       ├── deportivo.js                       # Pestaña Deportivo (Hub Admin) / Planteles (Entrenador)
 │       ├── estructura.js                      # Sub-pantalla Estructura del Club (padre: deportivo)
+│       ├── atletas.js                         # Sub-pantalla Atletas y Ficha Médica (padre: deportivo)
 │       ├── finanzas.js                        # Pestaña Finanzas (solo Admin, stub Fase 5)
 │       ├── gestion.js                         # Pestaña Gestión (Hub de módulos administrativos)
 │       ├── personal.js                        # Sub-pantalla Personal y Accesos (padre: gestion)
@@ -228,14 +229,21 @@ frontend/
         │   ├── hooks/useUsuarios.js           # Query, filtros locales, mutaciones e invalidación
         │   ├── components/UsuarioFormModal.js # Formulario 1 columna con debounce 400ms
         │   └── screens/PersonalScreen.js      # ListCrudScreen de personal (Admin / Entrenador)
-        └── deportivo/
-            ├── services/estructuraService.js  # /api/v1/temporadas, /categorias, /equipos y /mis-equipos
-            ├── validators/estructuraValidator.js # Sanitización, fechas ISO y reglas de estructura
-            ├── hooks/useDeportivoHub.js       # Lectura aislada por rol (Admin vs Entrenador)
-            ├── hooks/useEstructuraClub.js     # Queries, filtros locales y mutaciones con auto-invalidación
-            ├── components/TemporadaFormModal.js # FormModal de temporadas (con activación inicial)
-            ├── components/CategoriaFormModal.js # FormModal de categorías (Fútbol campo / sala)
-            ├── components/EquipoFormModal.js  # FormModal de equipos con selector de categoría activa
-            ├── screens/DeportivoHubScreen.js  # HubScreen Admin y vista Planteles Entrenador
-            └── screens/EstructuraClubScreen.js # ListCrudScreen con sub-tabs Temporadas / Categorías / Equipos
+        ├── deportivo/
+        │   ├── services/estructuraService.js  # /api/v1/temporadas, /categorias, /equipos y /mis-equipos
+        │   ├── validators/estructuraValidator.js # Sanitización, fechas ISO y reglas de estructura
+        │   ├── hooks/useDeportivoHub.js       # Lectura aislada por rol (Admin vs Entrenador)
+        │   ├── hooks/useEstructuraClub.js     # Queries, filtros locales y mutaciones con auto-invalidación
+        │   ├── components/TemporadaFormModal.js # FormModal de temporadas FVF (Apertura/Clausura + DatePicker)
+        │   ├── components/CategoriaFormModal.js # FormModal de categorías (Fútbol campo / sala)
+        │   ├── components/EquipoFormModal.js  # FormModal de equipos con selector de categoría activa
+        │   ├── screens/DeportivoHubScreen.js  # HubScreen Admin y vista Planteles Entrenador
+        │   └── screens/EstructuraClubScreen.js # ListCrudScreen con sub-tabs Temporadas / Categorías / Equipos
+        └── atletas/
+            ├── services/atletaService.js      # /api/v1/jugadores, /disponibilidad y /ficha-medica
+            ├── validators/atletaValidator.js  # Edad 3–80, cédula opcional V/E/P y ficha médica VE
+            ├── hooks/useAtletas.js            # Queries, filtros locales, mutaciones y useFichaMedica
+            ├── components/AtletaFormModal.js  # FormModal con DatePicker, ToggleCheck cédula y debounce 400ms
+            ├── components/FichaMedicaModal.js # FormModal UPSERT ficha médica y certificado
+            └── screens/AtletasScreen.js       # ListCrudScreen de atletas y acceso rápido a ficha médica
 ```

@@ -59,9 +59,15 @@ final readonly class CrearUsuarioDTO
             );
         }
 
-        if ($cedula === '' || !preg_match('/^[0-9A-Za-z]{4,20}$/', $cedula)) {
+        $maxDocumento = in_array($tipoCedula, ['J', 'P'], true) ? 9 : 8;
+        $patronDocumento = $tipoCedula === 'P'
+            ? '/^[0-9A-Za-z]{5,' . $maxDocumento . '}$/'
+            : '/^[0-9]{5,' . $maxDocumento . '}$/';
+
+        if ($cedula === '' || !preg_match($patronDocumento, $cedula)) {
+            $unidad = $tipoCedula === 'P' ? 'caracteres alfanuméricos' : 'dígitos numéricos';
             throw new ExcepcionApi(
-                'La cédula o documento de identidad es inválido (debe contener entre 4 y 20 caracteres alfanuméricos).',
+                "El documento de identidad es inválido (debe contener entre 5 y {$maxDocumento} {$unidad}).",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );

@@ -282,9 +282,16 @@ export function DeportivoHubScreen() {
 
             <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 
-            <View style={[styles.fila, styles.filaInactiva]}>
-              <View style={[styles.iconoCaja, { backgroundColor: colors.bgSubtle }]}>
-                <UserCheck size={20} strokeWidth={1.75} color={colors.textMuted} />
+            <Pressable
+              onPress={() => router.navigate('/(app)/representantes')}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.fila,
+                pressed && { backgroundColor: colors.bgSubtle },
+              ]}
+            >
+              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+                <UserCheck size={20} strokeWidth={1.75} color={colors.brandInteractive} />
               </View>
               <View style={styles.textos}>
                 <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
@@ -294,8 +301,8 @@ export function DeportivoHubScreen() {
                   Vínculos familiares, parentescos y contactos principales
                 </Text>
               </View>
-              <Badge etiqueta="Módulo 4.3" variante="neutro" />
-            </View>
+              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+            </Pressable>
 
             <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 

@@ -14,6 +14,8 @@ import {
   MAX_CEDULA,
   MAX_NOMBRE,
   obtenerLimitesNacimientoAtleta,
+  obtenerMaxCedula,
+  obtenerReglaCedula,
   OPCIONES_ESTADO_ATLETA,
   OPCIONES_GENERO_ATLETA,
   OPCIONES_TIPO_CEDULA_ATLETA,
@@ -305,10 +307,10 @@ export function AtletaFormModal({
               regla={
                 disponibilidad.verificando && valores.cedula
                   ? 'Verificando disponibilidad...'
-                  : 'Entre 4 y 20 caracteres, única en el club.'
+                  : obtenerReglaCedula(valores.tipoCedula)
               }
               error={(tocado.cedula ? validacion.errores.cedula : '') || disponibilidad.cedula}
-              maxLength={MAX_CEDULA}
+              maxLength={obtenerMaxCedula(valores.tipoCedula)}
               mostrarContador
               keyboardType={valores.tipoCedula === 'P' ? 'default' : 'numeric'}
               autoCapitalize="characters"

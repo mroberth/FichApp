@@ -65,12 +65,21 @@ final readonly class ActualizarUsuarioDTO
             );
         }
 
-        if ($cedulaRaw !== null && ($cedulaRaw === '' || !preg_match('/^[0-9A-Za-z]{4,20}$/', $cedulaRaw))) {
-            throw new ExcepcionApi(
-                'La cédula o documento de identidad es inválido (debe contener entre 4 y 20 caracteres alfanuméricos).',
-                ErrorCodes::DATOS_INVALIDOS,
-                422
-            );
+        if ($cedulaRaw !== null) {
+            $tipoEvaluar = $tipoCedulaRaw ?? 'V';
+            $maxDocumento = in_array($tipoEvaluar, ['J', 'P'], true) ? 9 : 8;
+            $patronDocumento = $tipoEvaluar === 'P'
+                ? '/^[0-9A-Za-z]{5,' . $maxDocumento . '}$/'
+                : '/^[0-9]{5,' . $maxDocumento . '}$/';
+
+            if ($cedulaRaw === '' || !preg_match($patronDocumento, $cedulaRaw)) {
+                $unidad = $tipoEvaluar === 'P' ? 'caracteres alfanuméricos' : 'dígitos numéricos';
+                throw new ExcepcionApi(
+                    "El documento de identidad es inválido (debe contener entre 5 y {$maxDocumento} {$unidad}).",
+                    ErrorCodes::DATOS_INVALIDOS,
+                    422
+                );
+            }
         }
 
         if ($nombreUsuarioRaw !== null && ($nombreUsuarioRaw === '' || !preg_match('/^[a-z0-9_.-]{3,50}$/', $nombreUsuarioRaw))) {

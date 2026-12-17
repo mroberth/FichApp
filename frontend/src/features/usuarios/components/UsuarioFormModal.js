@@ -16,6 +16,8 @@ import {
   MAX_CORREO,
   MAX_NOMBRE,
   MAX_USUARIO,
+  obtenerMaxCedula,
+  obtenerReglaCedula,
   OPCIONES_PREFIJO_VE,
   OPCIONES_ROL,
   OPCIONES_TIPO_CEDULA,
@@ -335,12 +337,12 @@ export function UsuarioFormModal({
             regla={
               disponibilidad.verificando && valores.cedula
                 ? 'Verificando disponibilidad...'
-                : 'Entre 4 y 20 caracteres.'
+                : obtenerReglaCedula(valores.tipoCedula)
             }
             error={
               (tocado.cedula ? validacion.errores.cedula : '') || disponibilidad.cedula
             }
-            maxLength={MAX_CEDULA}
+            maxLength={obtenerMaxCedula(valores.tipoCedula)}
             mostrarContador
             keyboardType={valores.tipoCedula === 'P' ? 'default' : 'numeric'}
             autoCapitalize="characters"

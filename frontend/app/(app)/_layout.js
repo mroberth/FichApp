@@ -17,6 +17,7 @@ const MAPA_PADRES_RUTA = {
   personal: 'gestion',
   estructura: 'deportivo',
   atletas: 'deportivo',
+  representantes: 'deportivo',
 };
 
 export default function AppTabsLayout() {
@@ -71,6 +72,10 @@ export default function AppTabsLayout() {
         <Tabs.Screen
           name="atletas"
           options={{ title: 'Atletas', href: null }}
+        />
+        <Tabs.Screen
+          name="representantes"
+          options={{ title: 'Representantes', href: null }}
         />
         <Tabs.Screen
           name="finanzas"

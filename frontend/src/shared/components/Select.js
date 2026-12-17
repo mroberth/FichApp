@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  FlatList,
+  Keyboard,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, X } from 'lucide-react-native';
-import { RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/tokens';
+import { Check, ChevronDown, Search, X } from 'lucide-react-native';
+import { RADIUS, SHADOWS, SPACING, TABULAR_NUMS, TYPOGRAPHY } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 
 export function Select({
@@ -15,14 +27,86 @@ export function Select({
   regla,
   deshabilitado = false,
   tituloModal,
+  buscable = false,
+  placeholderBusqueda = 'Buscar opción...',
+  filtrosModal = [],
+  filtrarPorChip,
+  textoSinResultados = 'No se encontraron coincidencias.',
   style,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: altoVentana } = useWindowDimensions();
+
   const [abierto, setAbierto] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
+  const [chipActivo, setChipActivo] = useState(() =>
+    filtrosModal.length > 0 ? filtrosModal[0].valor : 'todos'
+  );
+  const [alturaTeclado, setAlturaTeclado] = useState(0);
+
+  useEffect(() => {
+    if (!abierto) {
+      setBusqueda('');
+      setChipActivo(filtrosModal.length > 0 ? filtrosModal[0].valor : 'todos');
+      setAlturaTeclado(0);
+      return undefined;
+    }
+
+    if (!buscable) {
+      return undefined;
+    }
+
+    const eventoMostrar = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const eventoOcultar = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const subMostrar = Keyboard.addListener(eventoMostrar, (evento) => {
+      setAlturaTeclado(evento?.endCoordinates?.height || 0);
+    });
+    const subOcultar = Keyboard.addListener(eventoOcultar, () => setAlturaTeclado(0));
+
+    return () => {
+      subMostrar.remove();
+      subOcultar.remove();
+    };
+  }, [abierto, buscable]);
 
   const opcionActiva = opciones.find((op) => op.valor === valor) || null;
   const tieneError = Boolean(error);
+
+  const opcionesFiltradas = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase();
+
+    return opciones.filter((opcion) => {
+      if (
+        filtrosModal.length > 0 &&
+        typeof filtrarPorChip === 'function' &&
+        !filtrarPorChip(opcion, chipActivo)
+      ) {
+        return false;
+      }
+
+      if (!termino) {
+        return true;
+      }
+
+      const textoBase = [
+        opcion.etiqueta || '',
+        opcion.descripcion || '',
+        opcion.textoBusqueda || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return textoBase.includes(termino);
+    });
+  }, [opciones, busqueda, chipActivo, filtrosModal.length, filtrarPorChip]);
+
+  const tecladoVisible = alturaTeclado > 0;
+  const paddingInferiorAndroid = Platform.OS === 'android' ? alturaTeclado : 0;
+  const altoMaximoHoja = tecladoVisible
+    ? Math.max(260, altoVentana - alturaTeclado - insets.top - SPACING.md)
+    : Math.round(altoVentana * (buscable ? 0.82 : 0.72));
 
   return (
     <View style={[styles.contenedor, style]}>
@@ -82,8 +166,16 @@ export function Select({
         statusBarTranslucent
         onRequestClose={() => setAbierto(false)}
       >
-        <View style={[styles.fondo, { backgroundColor: colors.overlay }]}>
-          <Pressable style={styles.areaCierre} onPress={() => setAbierto(false)} />
+        <View
+          style={[
+            styles.fondo,
+            {
+              backgroundColor: colors.overlay,
+              paddingBottom: paddingInferiorAndroid,
+            },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setAbierto(false)} />
 
           <View
             style={[
@@ -91,16 +183,26 @@ export function Select({
               SHADOWS.floating,
               {
                 backgroundColor: colors.bgElevated,
-                paddingBottom: Math.max(insets.bottom, SPACING.base) + SPACING.lg,
+                maxHeight: altoMaximoHoja,
+                paddingBottom: tecladoVisible
+                  ? SPACING.sm
+                  : Math.max(insets.bottom, SPACING.base) + SPACING.lg,
               },
             ]}
           >
             <View style={[styles.indicador, { backgroundColor: colors.borderStrong }]} />
 
             <View style={[styles.cabeceraModal, { borderBottomColor: colors.borderSubtle }]}>
-              <Text style={[TYPOGRAPHY.h2, { color: colors.textPrimary }]}>
-                {tituloModal || etiqueta || placeholder}
-              </Text>
+              <View style={styles.tituloBloque}>
+                <Text style={[TYPOGRAPHY.h2, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {tituloModal || etiqueta || placeholder}
+                </Text>
+                {buscable ? (
+                  <Text style={[TYPOGRAPHY.caption, TABULAR_NUMS, { color: colors.textSecondary }]}>
+                    {opcionesFiltradas.length} de {opciones.length} disponibles
+                  </Text>
+                ) : null}
+              </View>
               <Pressable
                 onPress={() => setAbierto(false)}
                 hitSlop={8}
@@ -112,50 +214,176 @@ export function Select({
               </Pressable>
             </View>
 
-            <ScrollView style={styles.lista} keyboardShouldPersistTaps="handled">
-              {opciones.map((opcion, indice) => {
-                const seleccionada = opcion.valor === valor;
-                return (
-                  <React.Fragment key={String(opcion.valor)}>
+            {buscable ? (
+              <View
+                style={[
+                  styles.bandaBusqueda,
+                  {
+                    backgroundColor: colors.bgElevated,
+                    borderBottomColor: colors.borderSubtle,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.cajaBusqueda,
+                    {
+                      backgroundColor: colors.bgSubtle,
+                      borderColor: colors.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Search size={18} strokeWidth={1.75} color={colors.textMuted} />
+                  <TextInput
+                    value={busqueda}
+                    onChangeText={setBusqueda}
+                    placeholder={placeholderBusqueda}
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    style={[
+                      TYPOGRAPHY.bodyMedium,
+                      styles.inputBusqueda,
+                      { color: colors.textPrimary },
+                    ]}
+                  />
+                  {busqueda ? (
                     <Pressable
-                      onPress={() => {
-                        onSeleccionar?.(opcion.valor);
-                        setAbierto(false);
-                      }}
-                      style={({ pressed }) => [
-                        styles.filaOpcion,
-                        seleccionada && { backgroundColor: colors.brandPrimarySoft },
-                        pressed && !seleccionada && { backgroundColor: colors.bgSubtle },
-                      ]}
+                      onPress={() => setBusqueda('')}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Limpiar búsqueda"
+                      style={styles.botonLimpiar}
                     >
-                      <View style={styles.textoOpcionBloque}>
-                        <Text
+                      <X size={16} strokeWidth={2} color={colors.textMuted} />
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {filtrosModal.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.filaChips}
+                  >
+                    {filtrosModal.map((chip) => {
+                      const activo = chip.valor === chipActivo;
+                      return (
+                        <Pressable
+                          key={String(chip.valor)}
+                          onPress={() => setChipActivo(chip.valor)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: activo }}
                           style={[
-                            TYPOGRAPHY.body,
+                            styles.chip,
                             {
-                              color: seleccionada ? colors.brandInteractive : colors.textPrimary,
+                              backgroundColor: activo
+                                ? colors.brandPrimarySoft
+                                : colors.bgSurface,
+                              borderColor: activo
+                                ? colors.brandInteractive
+                                : colors.borderSubtle,
                             },
                           ]}
                         >
-                          {opcion.etiqueta}
-                        </Text>
-                        {opcion.descripcion ? (
-                          <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                            {opcion.descripcion}
+                          <Text
+                            style={[
+                              TYPOGRAPHY.caption,
+                              {
+                                color: activo ? colors.brandInteractive : colors.textSecondary,
+                              },
+                            ]}
+                          >
+                            {chip.etiqueta}
                           </Text>
-                        ) : null}
-                      </View>
-                      {seleccionada ? (
-                        <Check size={18} strokeWidth={2} color={colors.brandInteractive} />
-                      ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+              </View>
+            ) : null}
+
+            <FlatList
+              data={opcionesFiltradas}
+              keyExtractor={(opcion) => String(opcion.valor)}
+              style={styles.lista}
+              keyboardShouldPersistTaps="handled"
+              initialNumToRender={16}
+              maxToRenderPerBatch={20}
+              ItemSeparatorComponent={() => (
+                <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
+              )}
+              ListEmptyComponent={
+                <View style={styles.estadoVacio}>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.bodyMedium,
+                      styles.textoVacio,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {textoSinResultados}
+                  </Text>
+                  {busqueda ||
+                  (filtrosModal.length > 0 && chipActivo !== filtrosModal[0].valor) ? (
+                    <Pressable
+                      onPress={() => {
+                        setBusqueda('');
+                        if (filtrosModal.length > 0) {
+                          setChipActivo(filtrosModal[0].valor);
+                        }
+                      }}
+                      hitSlop={8}
+                      style={styles.botonRestablecer}
+                    >
+                      <Text style={[TYPOGRAPHY.label, { color: colors.brandInteractive }]}>
+                        Limpiar filtros
+                      </Text>
                     </Pressable>
-                    {indice < opciones.length - 1 ? (
-                      <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
+                  ) : null}
+                </View>
+              }
+              renderItem={({ item: opcion }) => {
+                const seleccionada = opcion.valor === valor;
+                return (
+                  <Pressable
+                    onPress={() => {
+                      onSeleccionar?.(opcion.valor);
+                      setAbierto(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.filaOpcion,
+                      seleccionada && { backgroundColor: colors.brandPrimarySoft },
+                      pressed && !seleccionada && { backgroundColor: colors.bgSubtle },
+                    ]}
+                  >
+                    <View style={styles.textoOpcionBloque}>
+                      <Text
+                        style={[
+                          TYPOGRAPHY.body,
+                          {
+                            color: seleccionada ? colors.brandInteractive : colors.textPrimary,
+                          },
+                        ]}
+                      >
+                        {opcion.etiqueta}
+                      </Text>
+                      {opcion.descripcion ? (
+                        <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+                          {opcion.descripcion}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {seleccionada ? (
+                      <Check size={18} strokeWidth={2} color={colors.brandInteractive} />
                     ) : null}
-                  </React.Fragment>
+                  </Pressable>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
           </View>
         </View>
       </Modal>
@@ -189,13 +417,11 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
-  areaCierre: {
-    flex: 1,
-  },
   hoja: {
     borderTopLeftRadius: RADIUS.sheet,
     borderTopRightRadius: RADIUS.sheet,
-    maxHeight: '72%',
+    overflow: 'hidden',
+    flexShrink: 1,
   },
   indicador: {
     width: 40,
@@ -212,6 +438,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.md,
     borderBottomWidth: 1,
+    gap: SPACING.md,
+  },
+  tituloBloque: {
+    flex: 1,
+    gap: 2,
   },
   botonCerrar: {
     width: 40,
@@ -219,9 +450,61 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bandaBusqueda: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderBottomWidth: 1,
+    gap: SPACING.sm,
+  },
+  cajaBusqueda: {
+    minHeight: 44,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
+  inputBusqueda: {
+    flex: 1,
+    minHeight: 42,
+    paddingVertical: SPACING.xs,
+  },
+  botonLimpiar: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filaChips: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  chip: {
+    minHeight: 34,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   lista: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
+    flexShrink: 1,
+  },
+  estadoVacio: {
+    alignItems: 'center',
+    paddingVertical: SPACING.xl,
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  textoVacio: {
+    textAlign: 'center',
+  },
+  botonRestablecer: {
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.md,
   },
   filaOpcion: {
     flexDirection: 'row',

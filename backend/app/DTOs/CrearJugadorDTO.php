@@ -138,9 +138,15 @@ final readonly class CrearJugadorDTO
                 );
             }
 
-            if (!preg_match('/^[a-zA-Z0-9]{4,20}$/', $cedulaRaw)) {
+            $maxDocumento = $tipoCedulaRaw === 'P' ? 9 : 8;
+            $patronDocumento = $tipoCedulaRaw === 'P'
+                ? '/^[a-zA-Z0-9]{5,' . $maxDocumento . '}$/'
+                : '/^[0-9]{5,' . $maxDocumento . '}$/';
+
+            if (!preg_match($patronDocumento, $cedulaRaw)) {
+                $unidad = $tipoCedulaRaw === 'P' ? 'caracteres alfanuméricos' : 'dígitos numéricos';
                 throw new ExcepcionApi(
-                    'La cédula debe contener entre 4 y 20 caracteres alfanuméricos sin espacios ni guiones.',
+                    "La cédula debe contener entre 5 y {$maxDocumento} {$unidad} sin espacios ni guiones.",
                     ErrorCodes::DATOS_INVALIDOS,
                     422
                 );

@@ -22,6 +22,29 @@ export const atletaService = {
     };
   },
 
+  async listarTodos() {
+    const limitePagina = 100;
+    const primera = await this.listar({ limite: limitePagina, offset: 0 });
+    const acumulados = [...primera.jugadores];
+
+    let offset = acumulados.length;
+    while (acumulados.length < primera.total && offset < 1000) {
+      const siguiente = await this.listar({ limite: limitePagina, offset });
+      if (siguiente.jugadores.length === 0) {
+        break;
+      }
+      acumulados.push(...siguiente.jugadores);
+      offset += siguiente.jugadores.length;
+    }
+
+    return {
+      total: primera.total,
+      jugadores: acumulados,
+      limite: acumulados.length,
+      offset: 0,
+    };
+  },
+
   async obtenerPorId(id) {
     return httpClient.get(`/api/v1/jugadores/${id}`);
   },

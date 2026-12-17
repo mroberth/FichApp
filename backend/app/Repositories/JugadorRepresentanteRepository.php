@@ -86,6 +86,41 @@ class JugadorRepresentanteRepository
         return $registro;
     }
 
+    public function buscarPorParentescoYJugador(
+        string $idJugador,
+        string $parentesco,
+        string $idAcademia,
+        ?string $excluirIdRepresentante = null
+    ): ?array {
+        $sql = "SELECT jr.id, jr.id_jugador, jr.id_representante, jr.parentesco,
+                       r.nombre, r.apellido
+                FROM negocio.jugador_representante jr
+                INNER JOIN negocio.representante r
+                    ON r.id = jr.id_representante AND r.id_academia = jr.id_academia
+                WHERE jr.id_academia = :id_academia
+                  AND jr.id_jugador = :id_jugador
+                  AND jr.parentesco = :parentesco";
+
+        $params = [
+            'id_academia' => $idAcademia,
+            'id_jugador' => $idJugador,
+            'parentesco' => $parentesco
+        ];
+
+        if ($excluirIdRepresentante !== null) {
+            $sql .= " AND jr.id_representante != :excluir_id_representante";
+            $params['excluir_id_representante'] = $excluirIdRepresentante;
+        }
+
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $registro = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $registro ?: null;
+    }
+
     public function desmarcarContactoPrincipal(
         string $idJugador,
         string $idAcademia,

@@ -410,6 +410,8 @@ final class RepresentanteService
             );
         }
 
+        $this->validarParentescoExclusivo($idJugador, $dto->parentesco, $idAcademia);
+
         $pdo = $this->db->obtenerPdo();
         $pdo->beginTransaction();
 
@@ -467,6 +469,8 @@ final class RepresentanteService
                 404
             );
         }
+
+        $this->validarParentescoExclusivo($idJugador, $dto->parentesco, $idAcademia, $idRepresentante);
 
         $pdo = $this->db->obtenerPdo();
         $pdo->beginTransaction();
@@ -569,6 +573,36 @@ final class RepresentanteService
             }
             throw $e;
         }
+    }
+
+    private function validarParentescoExclusivo(
+        string $idJugador,
+        string $parentesco,
+        string $idAcademia,
+        ?string $excluirIdRepresentante = null
+    ): void {
+        if (!in_array($parentesco, ['madre', 'padre'], true)) {
+            return;
+        }
+
+        $ocupado = $this->vinculoRepo->buscarPorParentescoYJugador(
+            $idJugador,
+            $parentesco,
+            $idAcademia,
+            $excluirIdRepresentante
+        );
+
+        if ($ocupado === null) {
+            return;
+        }
+
+        $nombreCompleto = trim(($ocupado['nombre'] ?? '') . ' ' . ($ocupado['apellido'] ?? ''));
+        $detalleNombre = $nombreCompleto !== '' ? " ({$nombreCompleto})" : '';
+        $mensaje = $parentesco === 'madre'
+            ? "Este atleta ya tiene una madre vinculada{$detalleNombre}. Desvincúlala primero para asignar otra."
+            : "Este atleta ya tiene un padre vinculado{$detalleNombre}. Desvincúlalo primero para asignar otro.";
+
+        throw new ExcepcionApi($mensaje, ErrorCodes::CONFLICTO_REGISTRO, 409);
     }
 
     private function validarUnicidadDatos(
