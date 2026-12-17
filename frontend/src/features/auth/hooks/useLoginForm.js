@@ -23,6 +23,7 @@ export function useLoginForm() {
   const [recordarUsuario, setRecordarUsuario] = useState(false);
   const [tocado, setTocado] = useState({ nombreUsuario: false, clave: false });
   const [alerta, setAlerta] = useState(null);
+  const [intentosFallidos, setIntentosFallidos] = useState(0);
 
   useEffect(() => {
     let activo = true;
@@ -46,6 +47,7 @@ export function useLoginForm() {
     mutationFn: authService.iniciarSesion,
     onSuccess: async (datos) => {
       setAlerta(null);
+      setIntentosFallidos(0);
       if (recordarUsuario) {
         await sessionStorage.guardarUsuarioRecordado(nombreUsuario);
       } else {
@@ -55,6 +57,9 @@ export function useLoginForm() {
     },
     onError: (error) => {
       const esBloqueo = CODIGOS_BLOQUEO.has(error?.codigo) || error?.status === 429;
+      if (error?.codigo === 'CREDENCIALES_INVALIDAS' || error?.status === 401) {
+        setIntentosFallidos((cantidad) => cantidad + 1);
+      }
       setAlerta({
         tipo: esBloqueo ? 'warning' : 'danger',
         titulo: esBloqueo ? 'Acceso bloqueado temporalmente' : 'No se pudo iniciar sesión',
@@ -73,6 +78,9 @@ export function useLoginForm() {
 
   const cambiarNombreUsuario = (texto) => {
     const limpio = sanitizarNombreUsuario(texto);
+    if (limpio !== nombreUsuario) {
+      setIntentosFallidos(0);
+    }
     setNombreUsuario(limpio);
     if (!tocado.nombreUsuario) {
       setTocado((prev) => ({ ...prev, nombreUsuario: true }));
@@ -116,6 +124,7 @@ export function useLoginForm() {
     recordarUsuario,
     errores: erroresVisibles,
     alerta,
+    intentosFallidos,
     puedeEnviar: validacion.esValido && !mutacionLogin.isPending,
     enviando: mutacionLogin.isPending,
     cambiarNombreUsuario,

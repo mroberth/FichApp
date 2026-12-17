@@ -34,6 +34,7 @@ export function LoginScreen() {
     recordarUsuario,
     errores,
     alerta,
+    intentosFallidos,
     puedeEnviar,
     enviando,
     cambiarNombreUsuario,
@@ -182,7 +183,6 @@ export function LoginScreen() {
                   valor={nombreUsuario}
                   onChangeText={cambiarNombreUsuario}
                   placeholder="Ej. admin.obelisco"
-                  regla="Sin espacios. Máximo 20 caracteres."
                   error={errores.nombreUsuario}
                   maxLength={MAX_USUARIO}
                   mostrarContador
@@ -209,7 +209,6 @@ export function LoginScreen() {
                   valor={clave}
                   onChangeText={cambiarClave}
                   placeholder="Ingresa tu contraseña"
-                  regla="Usa la clave asignada por tu academia."
                   error={errores.clave}
                   maxLength={MAX_CLAVE}
                   mostrarContador
@@ -250,31 +249,33 @@ export function LoginScreen() {
               />
             </View>
 
-            <View
-              style={[
-                styles.avisoSeguridad,
-                {
-                  backgroundColor: colors.bgSubtle,
-                  borderColor: colors.borderSubtle,
-                },
-              ]}
-            >
-              <ShieldAlert
-                size={16}
-                strokeWidth={1.75}
-                color={colors.textSecondary}
-              />
-              <Text
+            {intentosFallidos > 0 ? (
+              <View
                 style={[
-                  TYPOGRAPHY.caption,
-                  styles.textoSeguridad,
-                  { color: colors.textSecondary },
+                  styles.avisoSeguridad,
+                  {
+                    backgroundColor: colors.bgSubtle,
+                    borderColor: colors.borderSubtle,
+                  },
                 ]}
               >
-                Por seguridad, la cuenta se bloquea 15 minutos tras 5 intentos
-                fallidos consecutivos.
-              </Text>
-            </View>
+                <ShieldAlert
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    TYPOGRAPHY.caption,
+                    styles.textoSeguridad,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  Por seguridad, la cuenta se bloquea 15 minutos tras 5 intentos
+                  fallidos consecutivos.
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.pieFirma}>
