@@ -35,7 +35,6 @@ import {
   ETIQUETA_MODALIDAD_CORTA,
   ETIQUETA_PERIODO_SEMESTRE,
   ETIQUETA_ROL_TECNICO,
-  formatearFechaCorta,
 } from '../validators/estructuraValidator';
 
 const FILTROS_MODALIDAD_ENTRENADOR = [
@@ -56,6 +55,46 @@ function obtenerInicialesEquipo(nombre) {
     return palabras[0].slice(0, 2).toUpperCase();
   }
   return `${palabras[0][0] || ''}${palabras[1][0] || ''}`.toUpperCase();
+}
+
+function FilaModulo({ icono, fondoIcono, titulo, subtitulo, badge = null, onPress, divisor = false }) {
+  const { colors } = useTheme();
+
+  return (
+    <>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.fila,
+          pressed && { backgroundColor: colors.bgSubtle },
+        ]}
+      >
+        <View
+          style={[
+            styles.iconoCaja,
+            { backgroundColor: fondoIcono || colors.brandPrimarySoft },
+          ]}
+        >
+          {icono}
+        </View>
+        <View style={styles.textos}>
+          <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+            {titulo}
+          </Text>
+          <Text
+            style={[TYPOGRAPHY.caption, TABULAR_NUMS, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {subtitulo}
+          </Text>
+        </View>
+        {badge}
+        <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+      </Pressable>
+      {divisor ? <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} /> : null}
+    </>
+  );
 }
 
 export function DeportivoHubScreen() {
@@ -81,10 +120,6 @@ export function DeportivoHubScreen() {
 
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'info' });
 
-  const mostrarToast = (mensaje, variante = 'info') => {
-    setToast({ visible: true, mensaje, variante });
-  };
-
   const abrirEstructura = (tab = 'temporadas') => {
     router.navigate({ pathname: '/(app)/estructura', params: { tab } });
   };
@@ -96,7 +131,7 @@ export function DeportivoHubScreen() {
           <StateView
             estado="empty"
             titulo="Sesión global sin academia"
-            mensaje="El Hub Deportivo opera sobre una academia específica. Inicia sesión con un perfil de academia para gestionar su estructura."
+            mensaje="El Hub Deportivo opera sobre una academia específica. Inicia sesión con un perfil de academia para gestionar su operación."
           />
         </View>
       );
@@ -124,11 +159,10 @@ export function DeportivoHubScreen() {
       );
     }
 
-    const { temporadaActiva } = resumenAdmin;
+    const { temporadaActiva, siguientePaso } = resumenAdmin;
     const semestreTexto = temporadaActiva
-      ? ETIQUETA_PERIODO_SEMESTRE[temporadaActiva.periodo] || `Año ${temporadaActiva.anio}`
+      ? ETIQUETA_PERIODO_SEMESTRE[temporadaActiva.periodo] || `Ciclo ${temporadaActiva.anio}`
       : '';
-    const inicioTexto = temporadaActiva ? formatearFechaCorta(temporadaActiva.fecha_inicio) : '';
 
     return (
       <ScrollView
@@ -142,9 +176,34 @@ export function DeportivoHubScreen() {
           />
         }
       >
+        {siguientePaso ? (
+          <View style={styles.seccion}>
+            <Text style={[TYPOGRAPHY.sectionTitle, { color: colors.textPrimary }]}>
+              Siguiente paso sugerido
+            </Text>
+            <View
+              style={[
+                styles.listaCard,
+                {
+                  backgroundColor: colors.bgSurface,
+                  borderColor: colors.warningBorder,
+                },
+              ]}
+            >
+              <FilaModulo
+                icono={<AlertTriangle size={20} strokeWidth={1.75} color={colors.warning} />}
+                fondoIcono={colors.warningBg}
+                titulo={siguientePaso.titulo}
+                subtitulo={siguientePaso.descripcion}
+                onPress={() => abrirEstructura(siguientePaso.tab)}
+              />
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.seccion}>
           <Text style={[TYPOGRAPHY.sectionTitle, { color: colors.textPrimary }]}>
-            Resumen estructural
+            Operación diaria
           </Text>
 
           <View
@@ -156,73 +215,44 @@ export function DeportivoHubScreen() {
               },
             ]}
           >
-            <Pressable
-              onPress={() => abrirEstructura('temporadas')}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.fila,
-                pressed && { backgroundColor: colors.bgSubtle },
-              ]}
-            >
-              <View
-                style={[
-                  styles.iconoCaja,
-                  {
-                    backgroundColor: temporadaActiva ? colors.brandPrimarySoft : colors.warningBg,
-                  },
-                ]}
-              >
-                {temporadaActiva ? (
-                  <Calendar size={20} strokeWidth={1.75} color={colors.brandInteractive} />
-                ) : (
-                  <AlertTriangle size={20} strokeWidth={1.75} color={colors.warning} />
-                )}
-              </View>
-              <View style={styles.textos}>
-                <Text
-                  style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}
-                  numberOfLines={1}
-                >
-                  {temporadaActiva ? temporadaActiva.nombre : 'Sin temporada activa'}
-                </Text>
-                <Text
-                  style={[TYPOGRAPHY.caption, TABULAR_NUMS, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {temporadaActiva
-                    ? `${semestreTexto}, inicio ${inicioTexto}`
-                    : 'Configura o activa un ciclo deportivo vigente'}
-                </Text>
-              </View>
-              <Badge
-                etiqueta={temporadaActiva ? 'Activa' : 'Pendiente'}
-                variante={temporadaActiva ? 'exito' : 'advertencia'}
-              />
-              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          <View style={styles.filaKpi}>
-            <MetricCard
-              etiqueta="Categorías activas"
-              valor={String(resumenAdmin.categoriasActivas)}
-              subtitulo={`de ${resumenAdmin.totalCategorias} registradas`}
-              icono={<Layers size={16} strokeWidth={1.75} color={colors.brandInteractive} />}
-              onPress={() => abrirEstructura('categorias')}
+            <FilaModulo
+              icono={<Users size={20} strokeWidth={1.75} color={colors.brandInteractive} />}
+              titulo="Atletas y ficha médica"
+              subtitulo={`Inscribir jugadores y emergencias (${resumenAdmin.atletasActivos} activos)`}
+              badge={
+                resumenAdmin.totalAtletas > 0 ? (
+                  <Badge etiqueta={String(resumenAdmin.totalAtletas)} variante="neutro" />
+                ) : null
+              }
+              onPress={() => router.navigate('/(app)/atletas')}
+              divisor
             />
-            <MetricCard
-              etiqueta="Equipos activos"
-              valor={String(resumenAdmin.equiposActivos)}
-              subtitulo={`de ${resumenAdmin.totalEquipos} registrados`}
-              icono={<Shield size={16} strokeWidth={1.75} color={colors.brandInteractive} />}
-              onPress={() => abrirEstructura('equipos')}
+
+            <FilaModulo
+              icono={<UserCheck size={20} strokeWidth={1.75} color={colors.brandInteractive} />}
+              titulo="Representantes y familias"
+              subtitulo={`Padres, tutores y vínculos (${resumenAdmin.representantesActivos} activos)`}
+              badge={
+                resumenAdmin.totalRepresentantes > 0 ? (
+                  <Badge etiqueta={String(resumenAdmin.totalRepresentantes)} variante="neutro" />
+                ) : null
+              }
+              onPress={() => router.navigate('/(app)/representantes')}
+              divisor
+            />
+
+            <FilaModulo
+              icono={<Trophy size={20} strokeWidth={1.75} color={colors.brandInteractive} />}
+              titulo="Planteles y cuerpo técnico"
+              subtitulo="Asignar atletas, dorsales y entrenadores por equipo"
+              onPress={() => router.navigate('/(app)/planteles')}
             />
           </View>
         </View>
 
         <View style={styles.seccion}>
           <Text style={[TYPOGRAPHY.sectionTitle, { color: colors.textPrimary }]}>
-            Módulos deportivos
+            Organización del club
           </Text>
 
           <View
@@ -234,92 +264,47 @@ export function DeportivoHubScreen() {
               },
             ]}
           >
-            <Pressable
+            <FilaModulo
+              icono={
+                temporadaActiva ? (
+                  <Calendar size={20} strokeWidth={1.75} color={colors.brandInteractive} />
+                ) : (
+                  <AlertTriangle size={20} strokeWidth={1.75} color={colors.warning} />
+                )
+              }
+              fondoIcono={temporadaActiva ? colors.brandPrimarySoft : colors.warningBg}
+              titulo="Temporadas"
+              subtitulo={
+                temporadaActiva
+                  ? `${temporadaActiva.nombre}, ${semestreTexto}`
+                  : 'Crea y activa el torneo vigente (Apertura o Clausura)'
+              }
+              badge={
+                <Badge
+                  etiqueta={temporadaActiva ? 'Activa' : 'Pendiente'}
+                  variante={temporadaActiva ? 'exito' : 'advertencia'}
+                />
+              }
               onPress={() => abrirEstructura('temporadas')}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.fila,
-                pressed && { backgroundColor: colors.bgSubtle },
-              ]}
-            >
-              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
-                <Layers size={20} strokeWidth={1.75} color={colors.brandInteractive} />
-              </View>
-              <View style={styles.textos}>
-                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
-                  Estructura del club
-                </Text>
-                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                  Temporadas, categorías de fútbol campo o sala y equipos
-                </Text>
-              </View>
-              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
-            </Pressable>
+              divisor
+            />
 
-            <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
+            <FilaModulo
+              icono={<Layers size={20} strokeWidth={1.75} color={colors.brandInteractive} />}
+              titulo="Categorías"
+              subtitulo={`Fútbol campo y sala (${resumenAdmin.categoriasActivas} de ${resumenAdmin.totalCategorias} activas)`}
+              badge={<Badge etiqueta={String(resumenAdmin.totalCategorias)} variante="neutro" />}
+              onPress={() => abrirEstructura('categorias')}
+              divisor
+            />
 
-            <Pressable
-              onPress={() => router.navigate('/(app)/atletas')}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.fila,
-                pressed && { backgroundColor: colors.bgSubtle },
-              ]}
-            >
-              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
-                <Users size={20} strokeWidth={1.75} color={colors.brandInteractive} />
-              </View>
-              <View style={styles.textos}>
-                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
-                  Atletas y ficha médica
-                </Text>
-                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                  Inscripción de jugadores, cédula opcional y datos de emergencia
-                </Text>
-              </View>
-              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
-            </Pressable>
-
-            <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
-
-            <Pressable
-              onPress={() => router.navigate('/(app)/representantes')}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.fila,
-                pressed && { backgroundColor: colors.bgSubtle },
-              ]}
-            >
-              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
-                <UserCheck size={20} strokeWidth={1.75} color={colors.brandInteractive} />
-              </View>
-              <View style={styles.textos}>
-                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
-                  Representantes y familias
-                </Text>
-                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                  Vínculos familiares, parentescos y contactos principales
-                </Text>
-              </View>
-              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
-            </Pressable>
-
-            <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
-
-            <View style={[styles.fila, styles.filaInactiva]}>
-              <View style={[styles.iconoCaja, { backgroundColor: colors.bgSubtle }]}>
-                <Trophy size={20} strokeWidth={1.75} color={colors.textMuted} />
-              </View>
-              <View style={styles.textos}>
-                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
-                  Planteles y cuerpo técnico
-                </Text>
-                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                  Equipo base, refuerzos, dorsales y asignación de entrenadores
-                </Text>
-              </View>
-              <Badge etiqueta="Módulo 4.4" variante="neutro" />
-            </View>
+            <FilaModulo
+              icono={<Shield size={20} strokeWidth={1.75} color={colors.brandInteractive} />}
+              titulo="Equipos"
+              subtitulo={`Equipos por categoría y rama (${resumenAdmin.equiposActivos} de ${resumenAdmin.totalEquipos} activos)`}
+              badge={<Badge etiqueta={String(resumenAdmin.totalEquipos)} variante="neutro" />}
+              onPress={() => abrirEstructura('equipos')}
+            />
           </View>
         </View>
       </ScrollView>
@@ -360,10 +345,10 @@ export function DeportivoHubScreen() {
             variante: 'primario',
             icono: <ClipboardList size={15} strokeWidth={1.75} color={colors.brandInteractive} />,
             onPress: () =>
-              mostrarToast(
-                'La vista detallada de nómina y ficha médica se habilitará en el Módulo 4.4.',
-                'info'
-              ),
+              router.navigate({
+                pathname: '/(app)/planteles',
+                params: { idEquipo: item.id_equipo || item.id },
+              }),
           },
         ]}
       />
@@ -481,7 +466,7 @@ export function DeportivoHubScreen() {
         titulo={esAdmin ? 'Deportivo' : 'Planteles'}
         subtitulo={
           esAdmin
-            ? 'Estructura del club, atletas, familias y planteles'
+            ? 'Operación diaria y organización del club'
             : temporadaEntrenador
               ? `Temporada activa: ${temporadaEntrenador.nombre}`
               : 'Consulta de tus equipos asignados'
@@ -535,9 +520,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.base,
     paddingVertical: SPACING.base,
     minHeight: 68,
-  },
-  filaInactiva: {
-    opacity: 0.72,
   },
   iconoCaja: {
     width: 40,

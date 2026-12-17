@@ -2,7 +2,6 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight, ClipboardCheck, FileClock, Users } from 'lucide-react-native';
-import { Badge } from '../../src/shared/components/Badge';
 import { ScreenHeader } from '../../src/shared/components/ScreenHeader';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../../src/shared/theme/tokens';
 import { useTheme } from '../../src/shared/theme/ThemeContext';
@@ -58,9 +57,16 @@ export default function GestionRoute() {
 
           <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 
-          <View style={[styles.fila, styles.filaInactiva]}>
-            <View style={[styles.iconoCaja, { backgroundColor: colors.bgSubtle }]}>
-              <ClipboardCheck size={20} strokeWidth={1.75} color={colors.textMuted} />
+          <Pressable
+            onPress={() => router.navigate('/(app)/asistencia-global')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.fila,
+              pressed && { backgroundColor: colors.bgSubtle },
+            ]}
+          >
+            <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+              <ClipboardCheck size={20} strokeWidth={1.75} color={colors.brandInteractive} />
             </View>
             <View style={styles.textos}>
               <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
@@ -70,14 +76,21 @@ export default function GestionRoute() {
                 Seguimiento consolidado de sesiones de entrenamiento
               </Text>
             </View>
-            <Badge etiqueta="Fase 4" variante="neutro" />
-          </View>
+            <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+          </Pressable>
 
           <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
 
-          <View style={[styles.fila, styles.filaInactiva]}>
-            <View style={[styles.iconoCaja, { backgroundColor: colors.bgSubtle }]}>
-              <FileClock size={20} strokeWidth={1.75} color={colors.textMuted} />
+          <Pressable
+            onPress={() => router.navigate('/(app)/auditoria')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.fila,
+              pressed && { backgroundColor: colors.bgSubtle },
+            ]}
+          >
+            <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+              <FileClock size={20} strokeWidth={1.75} color={colors.brandInteractive} />
             </View>
             <View style={styles.textos}>
               <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
@@ -87,8 +100,8 @@ export default function GestionRoute() {
                 Historial inmutable de operaciones críticas de la academia
               </Text>
             </View>
-            <Badge etiqueta="Próximamente" variante="neutro" />
-          </View>
+            <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+          </Pressable>
         </View>
       </ScrollView>
     </View>

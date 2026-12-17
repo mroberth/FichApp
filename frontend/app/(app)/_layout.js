@@ -15,9 +15,16 @@ import { useAuth } from '../../src/features/auth/context/AuthContext';
 
 const MAPA_PADRES_RUTA = {
   personal: 'gestion',
+  'asistencia-global': 'gestion',
+  auditoria: 'gestion',
   estructura: 'deportivo',
   atletas: 'deportivo',
   representantes: 'deportivo',
+  planteles: 'deportivo',
+  'finanzas-config': 'finanzas',
+  obligaciones: 'finanzas',
+  cobros: 'finanzas',
+  egresos: 'finanzas',
 };
 
 export default function AppTabsLayout() {
@@ -78,8 +85,28 @@ export default function AppTabsLayout() {
           options={{ title: 'Representantes', href: null }}
         />
         <Tabs.Screen
+          name="planteles"
+          options={{ title: 'Planteles', href: null }}
+        />
+        <Tabs.Screen
           name="finanzas"
           options={{ title: 'Finanzas', href: esAdmin ? undefined : null }}
+        />
+        <Tabs.Screen
+          name="finanzas-config"
+          options={{ title: 'Configuración financiera', href: null }}
+        />
+        <Tabs.Screen
+          name="obligaciones"
+          options={{ title: 'Obligaciones', href: null }}
+        />
+        <Tabs.Screen
+          name="cobros"
+          options={{ title: 'Cobros', href: null }}
+        />
+        <Tabs.Screen
+          name="egresos"
+          options={{ title: 'Egresos', href: null }}
         />
         <Tabs.Screen
           name="gestion"
@@ -88,6 +115,14 @@ export default function AppTabsLayout() {
         <Tabs.Screen
           name="personal"
           options={{ title: 'Personal', href: null }}
+        />
+        <Tabs.Screen
+          name="asistencia-global"
+          options={{ title: 'Asistencia global', href: null }}
+        />
+        <Tabs.Screen
+          name="auditoria"
+          options={{ title: 'Auditoría', href: null }}
         />
         <Tabs.Screen
           name="asistencia"

@@ -927,23 +927,22 @@ final class AsignacionPlantelService
             return;
         }
 
-        $subNatural = ($anioTemporada - $anioNacimiento) + 1;
         $subDestino = ($anioTemporada - $anioBaseDestino) + 1;
         $diferencia = $anioNacimiento - $anioBaseDestino;
         $etiquetaCategoria = (string)($equipo['categoria_nombre'] ?? "Sub-{$subDestino}");
 
         if ($diferencia < 0) {
             throw new ExcepcionApi(
-                "El atleta (nacido en {$anioNacimiento}, categoría natural Sub-{$subNatural}) supera la edad límite de {$etiquetaCategoria} (año base {$anioBaseDestino}). No puede asignarse a una categoría inferior a su edad.",
+                "El atleta (nacido en {$anioNacimiento}) supera el límite de edad de {$etiquetaCategoria} (año base {$anioBaseDestino}). No puede asignarse a una categoría con año base posterior a su nacimiento.",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
         }
 
         if ($diferencia > 2) {
-            $subMaxPermitida = $subNatural + 2;
+            $anioBaseMinimo = $anioNacimiento - 2;
             throw new ExcepcionApi(
-                "El atleta (nacido en {$anioNacimiento}, categoría natural Sub-{$subNatural}) está {$diferencia} categorías por debajo de {$etiquetaCategoria}. Solo puede competir hasta 2 categorías por encima de su edad natural (máximo Sub-{$subMaxPermitida}).",
+                "El atleta (nacido en {$anioNacimiento}) está {$diferencia} años por debajo de {$etiquetaCategoria} (año base {$anioBaseDestino}). Solo puede competir hasta 2 categorías por encima de su año (año base mínimo {$anioBaseMinimo}).",
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );

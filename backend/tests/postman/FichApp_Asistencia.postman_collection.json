@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "FichApp - Módulo 4: Asistencia Offline-First",
+    "description": "Pruebas de integración para RF-ASI-01 (Sesiones), RF-ASI-02 (Pase de lista) y RF-ASI-03 (Sincronización idempotente en lote).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8080" },
+    { "key": "token", "value": "" },
+    { "key": "id_equipo", "value": "" },
+    { "key": "id_jugador", "value": "" },
+    { "key": "id_sesion", "value": "" },
+    { "key": "uuid_sesion_offline", "value": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+    { "key": "uuid_registro_offline", "value": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador o Entrenador",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"obelisco_admin\",\n  \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.token) {",
+              "  pm.collectionVariables.set('token', json.datos.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Listar Sesiones de Asistencia (y Resumen)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/asistencias/sesiones"
+      }
+    },
+    {
+      "name": "3. Crear Sesión de Práctica (RF-ASI-01)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_equipo\": \"{{id_equipo}}\",\n  \"fecha\": \"2026-12-17\",\n  \"hora_inicio\": \"16:30\",\n  \"lugar\": \"Cancha Principal Obelisco FC\",\n  \"observaciones\": \"Sesión técnico-táctica\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/asistencias/sesiones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_sesion', json.datos.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Guardar Pase de Lista en Sesión (RF-ASI-02)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registros\": [\n    {\n      \"id_jugador\": \"{{id_jugador}}\",\n      \"estado_asistencia\": \"asistio\",\n      \"observaciones\": \"Excelente rendimiento\"\n    }\n  ]\n}"
+        },
+        "url": "{{base_url}}/api/v1/asistencias/sesiones/{{id_sesion}}/registros"
+      }
+    },
+    {
+      "name": "5. Consultar Detalle de Sesión",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/asistencias/sesiones/{{id_sesion}}"
+      }
+    },
+    {
+      "name": "6. Sincronizar Lote Offline-First Idempotente (RF-ASI-03)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sesiones\": [\n    {\n      \"id\": \"{{uuid_sesion_offline}}\",\n      \"id_equipo\": \"{{id_equipo}}\",\n      \"fecha\": \"2026-12-18\",\n      \"hora_inicio\": \"17:00\",\n      \"lugar\": \"Cancha Auxiliar\",\n      \"observaciones\": \"Registrada sin conexión\",\n      \"registros\": [\n        {\n          \"id\": \"{{uuid_registro_offline}}\",\n          \"id_jugador\": \"{{id_jugador}}\",\n          \"estado_asistencia\": \"justificado\",\n          \"observaciones\": \"Permiso escolar\"\n        }\n      ]\n    }\n  ]\n}"
+        },
+        "url": "{{base_url}}/api/v1/asistencias/sincronizar"
+      }
+    }
+  ]
+}

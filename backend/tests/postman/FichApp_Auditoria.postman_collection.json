@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "FichApp - Módulo 6: Bitácora de Auditoría (RF-SEG-05)",
+    "description": "Consulta inmutable y filtrable de seguridad.registro_auditoria por academia.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8080" },
+    { "key": "token", "value": "" },
+    { "key": "id_registro", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"obelisco_admin\",\n  \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.token) {",
+              "  pm.collectionVariables.set('token', json.datos.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Listar Filtros Disponibles de Auditoría",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/auditoria/filtros"
+      }
+    },
+    {
+      "name": "3. Listar Registros de Auditoría",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/auditoria?limite=30&offset=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.registros && json.datos.registros.length > 0) {",
+              "  pm.collectionVariables.set('id_registro', json.datos.registros[0].id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Detalle de Registro de Auditoría",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/auditoria/{{id_registro}}"
+      }
+    }
+  ]
+}

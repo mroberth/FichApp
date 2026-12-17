@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/context/AuthContext';
+import { atletaService } from '../../atletas/services/atletaService';
+import { representanteService } from '../../representantes/services/representanteService';
 import { esTemporadaActiva, estructuraService } from '../services/estructuraService';
 
 export function useDeportivoHub() {
@@ -36,6 +38,20 @@ export function useDeportivoHub() {
     staleTime: 60 * 1000,
   });
 
+  const atletasQuery = useQuery({
+    queryKey: ['atletas', idAcademia],
+    queryFn: () => atletaService.listarTodos(),
+    enabled: habilitarAdmin,
+    staleTime: 60 * 1000,
+  });
+
+  const representantesQuery = useQuery({
+    queryKey: ['representantes', idAcademia],
+    queryFn: () => representanteService.listar({ limite: 100, offset: 0 }),
+    enabled: habilitarAdmin,
+    staleTime: 60 * 1000,
+  });
+
   const misEquiposQuery = useQuery({
     queryKey: ['mis-equipos', idAcademia, usuario?.id || 'anon'],
     queryFn: () => estructuraService.obtenerMisEquipos(),
@@ -47,10 +63,35 @@ export function useDeportivoHub() {
     const temporadas = temporadasQuery.data || [];
     const categorias = categoriasQuery.data || [];
     const equipos = equiposQuery.data || [];
+    const atletas = atletasQuery.data?.jugadores || [];
+    const representantes = representantesQuery.data?.representantes || [];
 
     const temporadaActiva = temporadas.find((t) => esTemporadaActiva(t)) || null;
     const categoriasActivas = categorias.filter((c) => c?.estado === 'activo').length;
     const equiposActivos = equipos.filter((e) => e?.estado === 'activo').length;
+    const atletasActivos = atletas.filter((a) => a?.estado === 'activo').length;
+    const representantesActivos = representantes.filter((r) => r?.estado === 'activo').length;
+
+    let siguientePaso = null;
+    if (!temporadaActiva) {
+      siguientePaso = {
+        titulo: 'Activa una temporada vigente',
+        descripcion: 'Paso inicial para conformar planteles y llevar asistencia.',
+        tab: 'temporadas',
+      };
+    } else if (categoriasActivas === 0) {
+      siguientePaso = {
+        titulo: 'Crea tu primera categoría',
+        descripcion: 'Define las divisiones de fútbol campo o sala de tu academia.',
+        tab: 'categorias',
+      };
+    } else if (equiposActivos === 0) {
+      siguientePaso = {
+        titulo: 'Crea tu primer equipo',
+        descripcion: 'Registra al menos un equipo para asignar atletas y cuerpo técnico.',
+        tab: 'equipos',
+      };
+    }
 
     return {
       temporadaActiva,
@@ -59,8 +100,19 @@ export function useDeportivoHub() {
       totalCategorias: categorias.length,
       equiposActivos,
       totalEquipos: equipos.length,
+      atletasActivos,
+      totalAtletas: atletasQuery.data?.total ?? atletas.length,
+      representantesActivos,
+      totalRepresentantes: representantesQuery.data?.total ?? representantes.length,
+      siguientePaso,
     };
-  }, [temporadasQuery.data, categoriasQuery.data, equiposQuery.data]);
+  }, [
+    temporadasQuery.data,
+    categoriasQuery.data,
+    equiposQuery.data,
+    atletasQuery.data,
+    representantesQuery.data,
+  ]);
 
   const equiposEntrenador = misEquiposQuery.data?.equipos || [];
   const temporadaEntrenador = misEquiposQuery.data?.temporada || null;
@@ -95,16 +147,28 @@ export function useDeportivoHub() {
   );
 
   const cargando = esAdmin
-    ? temporadasQuery.isLoading || categoriasQuery.isLoading || equiposQuery.isLoading
+    ? temporadasQuery.isLoading ||
+      categoriasQuery.isLoading ||
+      equiposQuery.isLoading ||
+      atletasQuery.isLoading ||
+      representantesQuery.isLoading
     : misEquiposQuery.isLoading;
 
   const refrescando = esAdmin
-    ? (temporadasQuery.isRefetching || categoriasQuery.isRefetching || equiposQuery.isRefetching) &&
+    ? (temporadasQuery.isRefetching ||
+        categoriasQuery.isRefetching ||
+        equiposQuery.isRefetching ||
+        atletasQuery.isRefetching ||
+        representantesQuery.isRefetching) &&
       !cargando
     : misEquiposQuery.isRefetching && !misEquiposQuery.isLoading;
 
   const error = esAdmin
-    ? temporadasQuery.error || categoriasQuery.error || equiposQuery.error
+    ? temporadasQuery.error ||
+      categoriasQuery.error ||
+      equiposQuery.error ||
+      atletasQuery.error ||
+      representantesQuery.error
     : misEquiposQuery.error;
 
   const recargar = async () => {
@@ -113,6 +177,8 @@ export function useDeportivoHub() {
         temporadasQuery.refetch(),
         categoriasQuery.refetch(),
         equiposQuery.refetch(),
+        atletasQuery.refetch(),
+        representantesQuery.refetch(),
       ]);
       return;
     }

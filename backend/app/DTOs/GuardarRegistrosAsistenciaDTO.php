@@ -7,88 +7,102 @@ namespace App\DTOs;
 use App\Core\ErrorCodes;
 use App\Core\ExcepcionApi;
 
-/**
- * DTO inmutable para el pase de lista individual o masivo de una sesión (RF-ASI-02).
- */
 final readonly class GuardarRegistrosAsistenciaDTO
 {
-    public const array ESTADOS_PERMITIDOS = ['asistio', 'no_asistio', 'justificado'];
+    public const ESTADOS_VALIDOS = ['asistio', 'no_asistio', 'justificado'];
 
     /**
      * @param array<int, array{id: ?string, id_jugador: string, estado_asistencia: string, observaciones: ?string}> $registros
      */
     public function __construct(
-        public array $registros,
-    ) {
-    }
+        public array $registros
+    ) {}
 
-    public static function desdeArray(array $datos): self
+    public static function desdePeticion(array $payload): self
     {
-        if (!isset($datos['registros']) || !is_array($datos['registros']) || count($datos['registros']) === 0) {
+        if (!isset($payload['registros']) || !is_array($payload['registros']) || count($payload['registros']) === 0) {
             throw new ExcepcionApi(
-                'Debe enviar al menos un registro de asistencia en el arreglo registros.',
-                ErrorCodes::VALIDACION_FALLIDA,
+                'Debe enviar al menos un registro de asistencia para guardar el pase de lista.',
+                ErrorCodes::DATOS_INVALIDOS,
                 422
             );
         }
 
-        $registrosValidados = [];
-        foreach ($datos['registros'] as $indice => $item) {
+        $registrosNormalizados = [];
+        $jugadoresVistos = [];
+
+        foreach ($payload['registros'] as $indice => $item) {
             if (!is_array($item)) {
                 throw new ExcepcionApi(
                     "El registro en la posición {$indice} tiene un formato inválido.",
-                    ErrorCodes::VALIDACION_FALLIDA,
+                    ErrorCodes::DATOS_INVALIDOS,
                     422
                 );
             }
 
-            $id = isset($item['id']) && trim((string) $item['id']) !== ''
-                ? trim((string) $item['id'])
-                : null;
-
+            $idRaw = isset($item['id']) ? trim((string)$item['id']) : '';
+            $id = $idRaw !== '' ? $idRaw : null;
             if ($id !== null && !self::esUuidValido($id)) {
                 throw new ExcepcionApi(
-                    "El id del registro en la posición {$indice} debe ser un UUID válido.",
-                    ErrorCodes::VALIDACION_FALLIDA,
+                    "El identificador del registro en la posición {$indice} no es un UUID válido.",
+                    ErrorCodes::DATOS_INVALIDOS,
                     422
                 );
             }
 
-            $idJugador = trim((string) ($item['id_jugador'] ?? ''));
+            $idJugador = trim((string)($item['id_jugador'] ?? ''));
             if ($idJugador === '' || !self::esUuidValido($idJugador)) {
                 throw new ExcepcionApi(
-                    "El id_jugador en la posición {$indice} es obligatorio y debe ser un UUID válido.",
-                    ErrorCodes::VALIDACION_FALLIDA,
+                    "El identificador del atleta en la posición {$indice} es obligatorio y debe ser un UUID válido.",
+                    ErrorCodes::DATOS_INVALIDOS,
                     422
                 );
             }
 
-            $estado = trim((string) ($item['estado_asistencia'] ?? ''));
-            if (!in_array($estado, self::ESTADOS_PERMITIDOS, true)) {
+            if (isset($jugadoresVistos[$idJugador])) {
                 throw new ExcepcionApi(
-                    "El estado_asistencia '{$estado}' no es válido. Permitidos: asistio, no_asistio, justificado.",
-                    ErrorCodes::VALIDACION_FALLIDA,
+                    'No se permiten registros duplicados para el mismo atleta en una misma sesión.',
+                    ErrorCodes::DATOS_INVALIDOS,
+                    422
+                );
+            }
+            $jugadoresVistos[$idJugador] = true;
+
+            $estado = strtolower(trim((string)($item['estado_asistencia'] ?? '')));
+            if (!in_array($estado, self::ESTADOS_VALIDOS, true)) {
+                throw new ExcepcionApi(
+                    'El estado de asistencia debe ser asistio, no_asistio o justificado.',
+                    ErrorCodes::DATOS_INVALIDOS,
                     422
                 );
             }
 
-            $observaciones = isset($item['observaciones']) && trim((string) $item['observaciones']) !== ''
-                ? trim((string) $item['observaciones'])
-                : null;
+            $obsRaw = isset($item['observaciones']) ? trim((string)$item['observaciones']) : '';
+            $observaciones = $obsRaw !== '' ? $obsRaw : null;
+            if ($observaciones !== null && mb_strlen($observaciones) > 300) {
+                throw new ExcepcionApi(
+                    'Las observaciones por atleta no pueden exceder los 300 caracteres.',
+                    ErrorCodes::DATOS_INVALIDOS,
+                    422
+                );
+            }
 
-            $registrosValidados[] = [
+            $registrosNormalizados[] = [
                 'id' => $id,
                 'id_jugador' => $idJugador,
                 'estado_asistencia' => $estado,
-                'observaciones' => $observaciones,
+                'observaciones' => $observaciones
             ];
         }
 
-        return new self(registros: $registrosValidados);
+        return new self(registros: $registrosNormalizados);
     }
 
-    private static function esUuidValido(string $uuid): bool
+    private static function esUuidValido(string $valor): bool
     {
-        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $uuid) === 1;
+        return (bool)preg_match(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',
+            $valor
+        );
     }
 }

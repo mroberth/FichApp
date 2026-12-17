@@ -58,7 +58,7 @@ Toda respuesta HTTP debe apegarse estrictamente a este esquema JSON:
 
 ---
 
-## 4. Árbol de Carpetas Vivo del Backend (Fases 1, 2 y 3.1: Core, Seguridad y Estructura Base)
+## 4. Árbol de Carpetas Vivo del Backend (Fases 1, 2, 3, 4 y 5: Core, Seguridad, Deportivo, Asistencia y Finanzas)
 
 El backend inicia exclusivamente con la infraestructura base y el módulo de seguridad:
 
@@ -69,7 +69,8 @@ backend/
 ├── public/
 │   └── index.php                              # Front Controller: punto de entrada HTTP único
 ├── database/
-│   └── seed_admin.php                         # Seeder para usuario administrador inicial
+│   ├── seed_admin.php                         # Seeder para usuario administrador inicial
+│   └── patch_v_estado_obligacion.sql          # Corrección de vista contable (sin producto cartesiano, reversiones y saldo a favor)
 ├── app/
 │   ├── bootstrap.php                          # Inicializador de entorno, helpers (env, load_controller)
 │   ├── Config/
@@ -107,10 +108,31 @@ backend/
 │   │   ├── ActualizarJugadorDTO.php           # Validación para actualización de atletas
 │   │   ├── CambiarEstadoJugadorDTO.php        # Validación para cambio de estado de atletas
 │   │   ├── GuardarFichaMedicaDTO.php          # Validación para historial clínico y emergencias
-│   │   ├── AsignarJugadorEquipoDTO.php        # Validación para asignación base/refuerzo y dorsal
+│   │   ├── CrearRepresentanteDTO.php          # Validación para creación de representantes
+│   │   ├── ActualizarRepresentanteDTO.php     # Validación para edición de representantes
+│   │   ├── CambiarEstadoRepresentanteDTO.php  # Validación para cambio de estado de representantes
+│   │   ├── VincularRepresentanteDTO.php       # Validación para vínculo familiar N:M
+│   │   ├── ActualizarVinculoFamiliarDTO.php   # Validación para actualización de parentesco/principal
+│   │   ├── AsignarJugadorEquipoDTO.php        # Validación para asignación base/refuerzo, dorsal y posición fija
 │   │   ├── ActualizarAsignacionJugadorDTO.php # Validación para edición de asignación en plantel
 │   │   ├── AsignarEntrenadorEquipoDTO.php     # Validación para asignación de cuerpo técnico
-│   │   └── ActualizarAsignacionEntrenadorDTO.php # Validación para cambio de rol técnico
+│   │   ├── ActualizarAsignacionEntrenadorDTO.php # Validación para cambio de rol técnico
+│   │   ├── CrearSesionAsistenciaDTO.php       # Validación para apertura de sesiones de práctica
+│   │   ├── GuardarRegistrosAsistenciaDTO.php  # Validación para pase de lista individual
+│   │   ├── SincronizarAsistenciaDTO.php       # Validación para lote offline-first con UUIDs cliente
+│   │   ├── CrearTasaCambioDTO.php             # Validación de tasa USD/VES con hasta 8 decimales
+│   │   ├── GuardarPoliticaCobranzaDTO.php     # Validación de tarifa mensual y pronto-pago
+│   │   ├── CrearExcepcionCobroDTO.php         # Validación de becas y exoneraciones
+│   │   ├── CrearObligacionDTO.php             # Validación de obligaciones individuales
+│   │   ├── GenerarMensualidadesLoteDTO.php    # Validación de emisión mensual en lote idempotente
+│   │   ├── CrearAjusteObligacionDTO.php       # Validación de descuentos/ajustes manuales
+│   │   ├── RegistrarPagoDTO.php               # Validación de ingresos USD/VES e imputaciones familiares
+│   │   ├── RevertirPagoDTO.php                # Validación de motivo para reversión no destructiva
+│   │   ├── AplicarSaldoFavorDTO.php           # Validación de consumo de saldo a favor
+│   │   ├── RevertirConsumoSaldoFavorDTO.php   # Validación de reversión de consumo de saldo a favor
+│   │   ├── CrearGastoDTO.php                  # Validación de egresos operativos bimonetarios
+│   │   ├── AnularGastoDTO.php                 # Validación de anulación auditable de gastos
+│   │   └── ConsultarAuditoriaDTO.php          # Validación de filtros de bitácora de auditoría (RF-SEG-05)
 │   ├── Controllers/
 │   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil
 │   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
@@ -118,7 +140,12 @@ backend/
 │   │   ├── categoria_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── equipo_controller.php              # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── jugador_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado, eliminar, ficha médica
-│   │   └── asignacion_plantel_controller.php  # Funciones despachadoras: planteles, cuerpo técnico y mis-equipos
+│   │   ├── representante_controller.php       # Funciones despachadoras: representantes, disponibilidad y vínculos familiares N:M
+│   │   ├── asignacion_plantel_controller.php  # Funciones despachadoras: planteles, cuerpo técnico y mis-equipos
+│   │   ├── asistencia_controller.php          # Funciones despachadoras: sesiones, registros y sincronización offline
+│   │   ├── finanzas_config_controller.php     # Funciones despachadoras: tasas BCV (manual/API), políticas y becas
+│   │   ├── finanzas_operacion_controller.php  # Funciones despachadoras: obligaciones, pagos, reversiones, saldo a favor, gastos y resumen KPIs
+│   │   └── auditoria_controller.php           # Funciones despachadoras: consulta, filtros y detalle de bitácora de auditoría
 │   ├── Services/
 │   │   ├── RateLimitService.php               # Algoritmo de bloqueo temporal en seguridad.rate_limit
 │   │   ├── AuthService.php                    # Login, verificación bcrypt y emisión de sesion_token
@@ -127,7 +154,14 @@ backend/
 │   │   ├── CategoriaService.php               # Categorías formativas, validación de modalidad y auditoría
 │   │   ├── EquipoService.php                  # Planteles deportivos por categoría y auditoría
 │   │   ├── JugadorService.php                 # Inscripción, cédula opcional, ficha médica satélite y auditoría
-│   │   └── AsignacionPlantelService.php       # Conformación de planteles, regla base única, cuerpo técnico y auditoría
+│   │   ├── RepresentanteService.php           # Representantes, unicidad cruzada, vínculos N:M y madre/padre únicos
+│   │   ├── AsignacionPlantelService.php       # Conformación de planteles, elegibilidad por año base, cuerpo técnico y auditoría
+│   │   ├── AsistenciaService.php              # Sesiones de práctica, pase de lista y sincronización idempotente en lote
+│   │   ├── ConfiguracionFinancieraService.php # RF-FIN-01 a RF-FIN-03 (Tasas BCV manual/API, Políticas y Becas)
+│   │   ├── ObligacionService.php              # RF-FIN-04, emisión masiva idempotente, ajustes y máquina de estados/pronto-pago
+│   │   ├── CobranzaService.php                # RF-FIN-05 a RF-FIN-09 (Pagos bimonetarios, imputaciones, ledger y reversiones)
+│   │   ├── GastoYResumenService.php           # RF-FIN-10 (Egresos operativos) y resumen financiero ejecutivo KPIs
+│   │   └── AuditoriaService.php               # RF-SEG-05 (Consulta inmutable, filtros dinámicos y detalle)
 │   ├── Repositories/
 │   │   ├── RateLimitRepository.php            # Operaciones sobre seguridad.rate_limit
 │   │   ├── UsuarioRepository.php              # Operaciones sobre seguridad.usuario y seguridad.rol
@@ -138,8 +172,21 @@ backend/
 │   │   ├── EquipoRepository.php               # Operaciones sobre negocio.equipo
 │   │   ├── JugadorRepository.php              # Operaciones sobre negocio.jugador
 │   │   ├── FichaMedicaRepository.php          # Operaciones sobre negocio.ficha_medica (UPSERT)
+│   │   ├── RepresentanteRepository.php        # Operaciones sobre negocio.representante
+│   │   ├── JugadorRepresentanteRepository.php # Operaciones sobre negocio.jugador_representante (N:M)
 │   │   ├── AsignacionJugadorRepository.php    # Operaciones sobre negocio.asignacion_jugador_equipo
-│   │   └── AsignacionEntrenadorRepository.php # Operaciones sobre negocio.asignacion_entrenador_equipo
+│   │   ├── AsignacionEntrenadorRepository.php # Operaciones sobre negocio.asignacion_entrenador_equipo
+│   │   ├── SesionAsistenciaRepository.php     # Operaciones sobre negocio.sesion_asistencia y resumen
+│   │   ├── RegistroAsistenciaRepository.php   # Operaciones UPSERT sobre negocio.registro_asistencia
+│   │   ├── TasaCambioRepository.php           # Operaciones sobre negocio.tasa_cambio (incl. control diario BCV_API)
+│   │   ├── PoliticaCobranzaRepository.php     # Operaciones sobre negocio.politica_cobranza
+│   │   ├── ExcepcionCobroRepository.php       # Operaciones sobre negocio.excepcion_cobro_jugador
+│   │   ├── ObligacionRepository.php           # Operaciones sobre negocio.obligacion y vista negocio.v_estado_obligacion
+│   │   ├── AjusteObligacionRepository.php     # Operaciones sobre negocio.ajuste_obligacion
+│   │   ├── PagoRepository.php                 # Operaciones sobre negocio.pago
+│   │   ├── ImputacionPagoRepository.php       # Operaciones sobre negocio.imputacion_pago
+│   │   ├── MovimientoSaldoFavorRepository.php # Operaciones sobre negocio.movimiento_saldo_favor (Libro Mayor)
+│   │   └── GastoRepository.php                # Operaciones sobre negocio.gasto
 │   └── routes/
 │       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
 │       ├── usuarios.php                       # Endpoints de personal (/api/v1/usuarios/...)
@@ -147,7 +194,11 @@ backend/
 │       ├── categorias.php                     # Endpoints de categorías (/api/v1/categorias/...)
 │       ├── equipos.php                        # Endpoints de equipos (/api/v1/equipos/...)
 │       ├── jugadores.php                      # Endpoints de atletas y ficha médica (/api/v1/jugadores/...)
-│       └── planteles.php                      # Endpoints de planteles, cuerpo técnico y mis-equipos
+│       ├── representantes.php                 # Endpoints de representantes y vínculos familiares N:M
+│       ├── planteles.php                      # Endpoints de planteles, cuerpo técnico y mis-equipos
+│       ├── asistencias.php                    # Endpoints de asistencia y sincronización (/api/v1/asistencias/...)
+│       ├── finanzas.php                       # Endpoints financieros (/api/v1/finanzas/..., exclusivos Admin)
+│       └── auditoria.php                      # Endpoints de consulta de bitácora (/api/v1/auditoria/..., exclusivos Admin)
 └── tests/
     ├── Unit/                                  # Pruebas unitarias PHPUnit
     └── postman/                               # Colecciones Postman de integración
@@ -179,10 +230,18 @@ frontend/
 │       ├── deportivo.js                       # Pestaña Deportivo (Hub Admin) / Planteles (Entrenador)
 │       ├── estructura.js                      # Sub-pantalla Estructura del Club (padre: deportivo)
 │       ├── atletas.js                         # Sub-pantalla Atletas y Ficha Médica (padre: deportivo)
-│       ├── finanzas.js                        # Pestaña Finanzas (solo Admin, stub Fase 5)
+│       ├── representantes.js                  # Sub-pantalla Representantes y Familias (padre: deportivo)
+│       ├── planteles.js                       # Sub-pantalla Planteles y Cuerpo Técnico (padre: deportivo)
+│       ├── finanzas.js                        # Pestaña Finanzas (HubScreen Admin)
+│       ├── finanzas-config.js                 # Sub-pantalla Tasas BCV, Políticas y Becas (padre: finanzas)
+│       ├── obligaciones.js                    # Sub-pantalla Obligaciones y emisión masiva (padre: finanzas)
+│       ├── cobros.js                          # Sub-pantalla Pagos bimonetarios y Saldo a Favor (padre: finanzas)
+│       ├── egresos.js                         # Sub-pantalla Egresos operativos (padre: finanzas)
 │       ├── gestion.js                         # Pestaña Gestión (Hub de módulos administrativos)
 │       ├── personal.js                        # Sub-pantalla Personal y Accesos (padre: gestion)
-│       ├── asistencia.js                      # Pestaña Asistencia (solo Entrenador, stub Fase 4)
+│       ├── asistencia-global.js               # Sub-pantalla Asistencia Global Admin (padre: gestion)
+│       ├── auditoria.js                       # Sub-pantalla Bitácora de Auditoría (padre: gestion)
+│       ├── asistencia.js                      # Pestaña Asistencia Offline-First (Entrenador)
 │       └── perfil.js                          # Pestaña Mi Perfil (resumen de sesión y logout)
 └── src/
     ├── shared/                                # Infraestructura y bloques UI transversales
@@ -205,12 +264,13 @@ frontend/
     │       ├── StateView.js                   # Vista unificada de loading, empty y error
     │       ├── ConfirmBottomSheet.js          # Hoja inferior de confirmación (cero Alert.alert)
     │       ├── BottomNavBar.js                # Barra inferior flotante adaptada por rol (Hub & Spoke)
-    │       ├── Select.js                      # Selector desplegable modal ergonómico
+    │       ├── Select.js                      # Selector desplegable modal ergonómico (soporta buscable + FlatList)
     │       ├── SearchFilterBar.js             # Banda fija de búsqueda y filtros
     │       ├── DataCard.js                    # Tarjeta estándar de 3 zonas y máx. 2 acciones
     │       ├── FloatingActionButton.js        # Botón flotante único (+) en #26D3B4
     │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición
     │       ├── DatePicker.js                  # Calendario modal reutilizable (días, mes/año, rangos)
+    │       ├── TimePicker.js                  # Selector de hora modal reutilizable (atajos 24h/12h + minutos)
     │       └── ToggleCheck.js                 # Casilla booleana reutilizable para formularios
     └── features/                              # Módulos de negocio aislados
         ├── auth/
@@ -220,9 +280,9 @@ frontend/
         │   ├── hooks/useLoginForm.js          # Mutación TanStack Query y manejo de lockout
         │   └── screens/LoginScreen.js         # Pantalla Login con Hero Split Azul Estadio
         ├── dashboard/
-        │   ├── services/dashboardService.js   # Lectura por rol (Admin vs Entrenador sin rutas prohibidas)
+        │   ├── services/dashboardService.js   # Lectura por rol (Admin incl. KPIs/alertas financieras vs Entrenador aislado)
         │   ├── hooks/useDashboard.js          # Queries en paralelo con TanStack Query + pull-to-refresh
-        │   └── screens/DashboardScreen.js     # HubScreen Admin y Entrenador (KPIs, alertas, atajos)
+        │   └── screens/DashboardScreen.js     # HubScreen Admin (Tasa BCV, KPIs reales, alertas) y Entrenador
         ├── usuarios/
         │   ├── services/usuarioService.js     # /api/v1/usuarios y /disponibilidad
         │   ├── validators/usuarioValidator.js # Sanitización, prefijos VE, cédula y clave compleja
@@ -239,11 +299,62 @@ frontend/
         │   ├── components/EquipoFormModal.js  # FormModal de equipos con selector de categoría activa
         │   ├── screens/DeportivoHubScreen.js  # HubScreen Admin y vista Planteles Entrenador
         │   └── screens/EstructuraClubScreen.js # ListCrudScreen con sub-tabs Temporadas / Categorías / Equipos
-        └── atletas/
-            ├── services/atletaService.js      # /api/v1/jugadores, /disponibilidad y /ficha-medica
-            ├── validators/atletaValidator.js  # Edad 3–80, cédula opcional V/E/P y ficha médica VE
-            ├── hooks/useAtletas.js            # Queries, filtros locales, mutaciones y useFichaMedica
-            ├── components/AtletaFormModal.js  # FormModal con DatePicker, ToggleCheck cédula y debounce 400ms
-            ├── components/FichaMedicaModal.js # FormModal UPSERT ficha médica y certificado
-            └── screens/AtletasScreen.js       # ListCrudScreen de atletas y acceso rápido a ficha médica
+        ├── atletas/
+        │   ├── services/atletaService.js      # /api/v1/jugadores, /disponibilidad y /ficha-medica
+        │   ├── validators/atletaValidator.js  # Edad 3–80, cédula opcional V/E/P y ficha médica VE
+        │   ├── hooks/useAtletas.js            # Queries, filtros locales, mutaciones y useFichaMedica
+        │   ├── components/AtletaFormModal.js  # FormModal con DatePicker, ToggleCheck cédula y debounce 400ms
+        │   ├── components/FichaMedicaModal.js # FormModal UPSERT ficha médica y certificado
+        │   └── screens/AtletasScreen.js       # ListCrudScreen de atletas y acceso rápido a ficha médica
+        ├── representantes/
+        │   ├── services/representanteService.js # /api/v1/representantes y /jugadores/{id}/representantes
+        │   ├── validators/representanteValidator.js # Documento V/E/P/J, teléfono VE obligatorio y parentescos
+        │   ├── hooks/useRepresentantes.js     # Queries, filtros, mutaciones y verificación de parentesco exclusivo
+        │   ├── components/RepresentanteFormModal.js # FormModal crear/editar con debounce 400ms
+        │   ├── components/VinculosFamiliaresModal.js # FormModal N:M con Select buscable y unicidad madre/padre
+        │   └── screens/RepresentantesScreen.js # ListCrudScreen de representantes y grupos familiares
+        ├── planteles/
+        │   ├── services/plantelService.js     # /api/v1/equipos/{id}/jugadores y /cuerpo-tecnico
+        │   ├── validators/plantelValidator.js # Dorsales VARCHAR(5), posiciones fijas y roles técnicos
+        │   ├── hooks/usePlanteles.js          # Lectura aislada por rol (Admin CRUD vs Entrenador consulta)
+        │   ├── components/AsignarJugadorModal.js # FormModal Base/Refuerzo, Select buscable y posición fija
+        │   ├── components/AsignarEntrenadorModal.js # FormModal asignación y cambio de rol técnico
+        │   ├── components/FichaEmergenciaModal.js # Vista solo lectura de ficha médica + llamada rápida (tel:)
+        │   └── screens/PlantelesScreen.js     # Pantalla unificada de nómina y cuerpo técnico por equipo
+        ├── asistencia/
+        │   ├── storage/asistenciaDb.js        # SQLite local (caché equipos/planteles + cola de sincronización)
+        │   ├── services/asistenciaService.js  # /api/v1/asistencias/sesiones y /sincronizar
+        │   ├── hooks/useConectividad.js       # Monitor NetInfo con auto-sincronización al reconectar
+        │   ├── hooks/useAsistenciaCancha.js   # Lógica offline-first, precarga de planteles y sync en lote
+        │   ├── hooks/useAsistenciaGlobal.js   # Lectura consolidada y filtros para Administrador
+        │   ├── components/FilaAtletaAsistencia.js # Fila táctil de 1 toque (Presente / Falta / Justif. + nota)
+        │   ├── components/MetadatosSesionModal.js # FormModal opcional de hora (TimePicker), lugar y notas
+        │   ├── components/DetalleSesionModal.js   # Vista detalle atleta por atleta de una sesión
+        │   ├── screens/AsistenciaScreen.js        # QuickActionScreen Entrenador (pase de lista + historial)
+        │   └── screens/AsistenciaGlobalScreen.js  # Seguimiento consolidado de sesiones para Administrador
+        └── finanzas/
+            ├── services/finanzasService.js        # Cliente REST /api/v1/finanzas/* (tasas, políticas, becas, obligaciones, pagos, ledger, gastos)
+            ├── validators/finanzasValidator.js    # Validación decimal/monetaria, formateo USD/VES/BCV y generador de claves de idempotencia
+            ├── hooks/useFinanzas.js               # Queries y mutaciones TanStack Query con auto-invalidación cruzada (+ dashboard)
+            ├── components/TasaCambioFormModal.js  # Carga manual de tasa USD/VES
+            ├── components/PoliticaFormModal.js    # Creación/edición de política de cobranza y pronto-pago
+            ├── components/ExcepcionFormModal.js   # Asignación de beca / exoneración a atleta
+            ├── components/ObligacionFormModal.js  # Emisión individual de obligación
+            ├── components/GenerarMensualidadesModal.js # Emisión en lote idempotente de mensualidades
+            ├── components/ObligacionDetalleModal.js    # Desglose contable (v_estado_obligacion) y ajuste manual
+            ├── components/RegistrarPagoModal.js   # Cobro bimonetario USD/VES, conversor rápido USD→Bs., distribución familiar y excedente
+            ├── components/SaldoFavorModal.js      # Libro mayor familiar y aplicación de crédito a obligaciones
+            ├── components/MotivoAnulacionModal.js # Reversión no destructiva / anulación con motivo auditable
+            ├── components/GastoFormModal.js       # Registro bimonetario de egresos operativos
+            ├── screens/FinanzasHubScreen.js       # HubScreen de Finanzas (Tasa BCV + 4 KPIs + navegación por operación y configuración)
+            ├── screens/FinanzasConfigScreen.js    # ListCrudScreen con sub-tabs Tasas BCV / Políticas / Becas
+            ├── screens/ObligacionesScreen.js      # ListCrudScreen de obligaciones con emisión en lote
+            ├── screens/CobrosScreen.js            # ListCrudScreen con sub-tabs Pagos recibidos / Saldo a favor
+            └── screens/EgresosScreen.js           # ListCrudScreen de egresos operativos y anulaciones
+        └── auditoria/
+            ├── services/auditoriaService.js       # Cliente REST /api/v1/auditoria (listado, filtros y detalle)
+            ├── validators/auditoriaFormatter.js   # Clasificación por dominio, etiquetas legibles y formato fecha/hora
+            ├── hooks/useAuditoria.js              # Queries TanStack Query para bitácora y catálogo de filtros
+            ├── components/AuditoriaDetalleModal.js # FormModal de solo lectura con metadatos JSONB en JetBrains Mono
+            └── screens/AuditoriaScreen.js         # ListCrudScreen cronológica inmutable (Gestión → Auditoría)
 ```

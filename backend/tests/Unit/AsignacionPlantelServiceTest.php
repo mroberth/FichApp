@@ -240,7 +240,10 @@ final class AsignacionPlantelServiceTest extends TestCase
             ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Apertura 2026']);
 
         $this->asigJugadorRepo->method('buscarPorJugadorEquipoTemporada')->willReturn(null);
-        $this->asigJugadorRepo->expects($this->never())->method('buscarAsignacionBasePorJugadorYTemporada');
+        $this->asigJugadorRepo->expects($this->once())
+            ->method('buscarAsignacionBasePorJugadorYTemporada')
+            ->with(self::JUGADOR_ID, self::TEMPORADA_ID, self::TENANT_ID)
+            ->willReturn(null);
         $this->asigJugadorRepo->method('existeDorsalEnEquipoYTemporada')
             ->with('10B', self::EQUIPO_B_ID, self::TEMPORADA_ID, self::TENANT_ID)
             ->willReturn(false);

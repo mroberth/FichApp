@@ -4,120 +4,159 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Auth;
-use App\Core\ContextoTenant;
 use App\Core\Database;
 use App\Core\ErrorCodes;
 use App\Core\ExcepcionApi;
 use App\DTOs\CrearSesionAsistenciaDTO;
 use App\DTOs\GuardarRegistrosAsistenciaDTO;
-use App\DTOs\SincronizarAsistenciaLoteDTO;
+use App\DTOs\SincronizarAsistenciaDTO;
 use App\Repositories\AsignacionEntrenadorRepository;
+use App\Repositories\AsignacionJugadorRepository;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\EquipoRepository;
-use App\Repositories\JugadorRepository;
 use App\Repositories\RegistroAsistenciaRepository;
 use App\Repositories\SesionAsistenciaRepository;
 use App\Repositories\TemporadaRepository;
 
-/**
- * Servicio de negocio para Operación en Cancha — Asistencia Offline-First (RF-ASI-01 a RF-ASI-03).
- */
-class AsistenciaService
+final class AsistenciaService
 {
     public function __construct(
-        private readonly SesionAsistenciaRepository $sesionRepo,
-        private readonly RegistroAsistenciaRepository $registroRepo,
-        private readonly EquipoRepository $equipoRepo,
-        private readonly TemporadaRepository $temporadaRepo,
-        private readonly JugadorRepository $jugadorRepo,
-        private readonly AsignacionEntrenadorRepository $asignacionEntrenadorRepo,
-        private readonly AuditoriaRepository $auditoriaRepo,
-    ) {
-    }
+        private SesionAsistenciaRepository $sesionRepo,
+        private RegistroAsistenciaRepository $registroRepo,
+        private EquipoRepository $equipoRepo,
+        private TemporadaRepository $temporadaRepo,
+        private AsignacionEntrenadorRepository $asigEntrenadorRepo,
+        private AsignacionJugadorRepository $asigJugadorRepo,
+        private AuditoriaRepository $auditoriaRepo,
+        private Database $db
+    ) {}
 
-    public function listarSesiones(array $filtros = []): array
-    {
-        $idAcademia = ContextoTenant::idAcademia();
-        if ($idAcademia === null) {
-            throw new ExcepcionApi('Contexto de academia requerido.', ErrorCodes::NO_AUTORIZADO, 403);
-        }
+    public function listarSesiones(
+        string $idAcademia,
+        string $idUsuario,
+        string $rol,
+        ?string $idEquipo = null,
+        ?string $idTemporada = null,
+        ?string $fechaDesde = null,
+        ?string $fechaHasta = null
+    ): array {
+        $temporada = $this->resolverTemporada($idAcademia, $idTemporada, false);
+        $idTemporadaFiltro = $temporada['id'] ?? null;
 
-        if (empty($filtros['id_temporada'])) {
-            $temporadaActiva = $this->temporadaRepo->obtenerActiva($idAcademia);
-            if ($temporadaActiva !== null) {
-                $filtros['id_temporada'] = $temporadaActiva['id'];
+        if ($idEquipo !== null && $idEquipo !== '') {
+            $this->obtenerEquipoOError($idEquipo, $idAcademia);
+            if ($rol === 'entrenador' && $idTemporadaFiltro !== null) {
+                $this->verificarAccesoEntrenadorEquipo($idUsuario, $idEquipo, $idTemporadaFiltro, $idAcademia);
             }
         }
 
-        $idEntrenadorRestringido = Auth::rol() === 'entrenador' ? Auth::idUsuario() : null;
+        $idEntrenadorFiltro = $rol === 'entrenador' ? $idUsuario : null;
 
-        return $this->sesionRepo->listar($idAcademia, $filtros, $idEntrenadorRestringido);
-    }
+        $sesiones = $this->sesionRepo->listarPorAcademia(
+            $idAcademia,
+            $idEquipo,
+            $idTemporadaFiltro,
+            $fechaDesde,
+            $fechaHasta,
+            $idEntrenadorFiltro
+        );
 
-    public function obtenerDetalleSesion(string $idSesion): array
-    {
-        $idAcademia = ContextoTenant::idAcademia();
-        if ($idAcademia === null) {
-            throw new ExcepcionApi('Contexto de academia requerido.', ErrorCodes::NO_AUTORIZADO, 403);
-        }
-
-        $sesion = $this->sesionRepo->obtenerPorId($idAcademia, $idSesion);
-        if ($sesion === null) {
-            throw new ExcepcionApi('Sesión de asistencia no encontrada.', ErrorCodes::NO_ENCONTRADO, 404);
-        }
-
-        $this->verificarPermisoEntrenador($idAcademia, $sesion['id_equipo'], $sesion['id_temporada']);
-
-        $registros = $this->registroRepo->listarPorSesion($idAcademia, $idSesion);
+        $resumen = $this->sesionRepo->obtenerResumenPorAcademia(
+            $idAcademia,
+            $idEquipo,
+            $idTemporadaFiltro,
+            $fechaDesde,
+            $fechaHasta,
+            $idEntrenadorFiltro
+        );
 
         return [
-            'sesion' => $sesion,
-            'registros' => $registros,
+            'temporada' => $temporada !== null ? [
+                'id' => $temporada['id'],
+                'nombre' => $temporada['nombre'],
+                'anio' => (int)$temporada['anio'],
+                'periodo' => $temporada['periodo']
+            ] : null,
+            'resumen' => $resumen,
+            'total' => count($sesiones),
+            'sesiones' => $sesiones
         ];
     }
 
-    public function crearSesion(CrearSesionAsistenciaDTO $dto): array
-    {
-        $idAcademia = ContextoTenant::idAcademia();
-        $idUsuario = Auth::idUsuario();
-        if ($idAcademia === null || $idUsuario === null) {
-            throw new ExcepcionApi('Contexto autenticado requerido.', ErrorCodes::NO_AUTORIZADO, 403);
+    public function obtenerSesionDetalle(
+        string $idSesion,
+        string $idAcademia,
+        string $idUsuario,
+        string $rol
+    ): array {
+        $sesion = $this->sesionRepo->buscarPorIdYAcademia($idSesion, $idAcademia);
+        if (!$sesion) {
+            throw new ExcepcionApi(
+                'La sesión de asistencia solicitada no existe en esta academia.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
         }
 
-        $equipo = $this->equipoRepo->obtenerPorId($idAcademia, $dto->idEquipo);
-        if ($equipo === null || ($equipo['estado'] ?? '') !== 'activo') {
-            throw new ExcepcionApi('El equipo no existe o no está activo en la academia.', ErrorCodes::NO_ENCONTRADO, 404);
+        if ($rol === 'entrenador') {
+            $this->verificarAccesoEntrenadorEquipo(
+                $idUsuario,
+                $sesion['id_equipo'],
+                $sesion['id_temporada'],
+                $idAcademia
+            );
         }
 
-        $idTemporada = $dto->idTemporada;
-        if ($idTemporada === null) {
-            $temporadaActiva = $this->temporadaRepo->obtenerActiva($idAcademia);
-            if ($temporadaActiva === null) {
-                throw new ExcepcionApi('No existe una temporada activa en la academia.', ErrorCodes::VALIDACION_FALLIDA, 422);
-            }
-            $idTemporada = $temporadaActiva['id'];
-        } else {
-            $temporada = $this->temporadaRepo->obtenerPorId($idAcademia, $idTemporada);
-            if ($temporada === null) {
-                throw new ExcepcionApi('La temporada especificada no existe en la academia.', ErrorCodes::NO_ENCONTRADO, 404);
-            }
+        $registros = $this->registroRepo->listarPorSesionYAcademia($idSesion, $idAcademia);
+        $conteos = $this->calcularConteosRegistros($registros);
+
+        return [
+            'sesion' => $sesion,
+            'resumen' => $conteos,
+            'registros' => $registros
+        ];
+    }
+
+    public function crearSesion(
+        CrearSesionAsistenciaDTO $dto,
+        string $idAcademia,
+        string $idUsuario,
+        string $rol
+    ): array {
+        $equipo = $this->obtenerEquipoOError($dto->idEquipo, $idAcademia);
+        if ($equipo['estado'] !== 'activo') {
+            throw new ExcepcionApi(
+                'No se pueden abrir sesiones de práctica para un equipo inactivo.',
+                ErrorCodes::DATOS_INVALIDOS,
+                422
+            );
         }
 
-        $this->verificarPermisoEntrenador($idAcademia, $dto->idEquipo, $idTemporada);
+        $temporada = $this->resolverTemporada($idAcademia, $dto->idTemporada, true);
+        $idTemporada = $temporada['id'];
 
-        $existente = $this->sesionRepo->obtenerPorEquipoYFecha($idAcademia, $dto->idEquipo, $dto->fecha);
+        if ($rol === 'entrenador') {
+            $this->verificarAccesoEntrenadorEquipo($idUsuario, $dto->idEquipo, $idTemporada, $idAcademia);
+        }
+
+        $existente = $this->sesionRepo->buscarPorEquipoFechaYAcademia($dto->idEquipo, $dto->fecha, $idAcademia);
         if ($existente !== null) {
             throw new ExcepcionApi(
-                'Ya existe una sesión de asistencia registrada para este equipo en la fecha indicada.',
-                ErrorCodes::CONFLICTO,
+                "Ya existe una sesión de asistencia registrada para {$equipo['nombre']} en la fecha {$dto->fecha}.",
+                ErrorCodes::CONFLICTO_REGISTRO,
                 409
             );
         }
 
-        Database::beginTransaction();
-        try {
-            $sesion = $this->sesionRepo->crear([
+        return $this->ejecutarEnTransaccion(function () use (
+            $dto,
+            $idAcademia,
+            $idTemporada,
+            $idUsuario,
+            $equipo,
+            $temporada
+        ): array {
+            $creada = $this->sesionRepo->crear([
                 'id' => $dto->id,
                 'id_academia' => $idAcademia,
                 'id_equipo' => $dto->idEquipo,
@@ -126,193 +165,133 @@ class AsistenciaService
                 'hora_inicio' => $dto->horaInicio,
                 'lugar' => $dto->lugar,
                 'observaciones' => $dto->observaciones,
-                'id_usuario_creador' => $idUsuario,
+                'id_usuario_creador' => $idUsuario
             ]);
 
             $this->auditoriaRepo->registrar(
                 $idAcademia,
                 $idUsuario,
-                'APERTURA_SESION_ASISTENCIA',
+                'CREAR_SESION_ASISTENCIA',
                 'sesion_asistencia',
-                $sesion['id'],
+                $creada['id'],
                 [
                     'id_equipo' => $dto->idEquipo,
                     'id_temporada' => $idTemporada,
-                    'fecha' => $dto->fecha,
+                    'fecha' => $dto->fecha
                 ]
             );
 
-            Database::commit();
-            return $sesion;
-        } catch (\Throwable $e) {
-            Database::rollBack();
-            throw $e;
-        }
+            $creada['equipo_nombre'] = $equipo['nombre'];
+            $creada['temporada_nombre'] = $temporada['nombre'];
+
+            return $creada;
+        });
     }
 
-    public function guardarRegistros(string $idSesion, GuardarRegistrosAsistenciaDTO $dto): array
-    {
-        $idAcademia = ContextoTenant::idAcademia();
-        $idUsuario = Auth::idUsuario();
-        if ($idAcademia === null || $idUsuario === null) {
-            throw new ExcepcionApi('Contexto autenticado requerido.', ErrorCodes::NO_AUTORIZADO, 403);
+    public function guardarRegistros(
+        string $idSesion,
+        GuardarRegistrosAsistenciaDTO $dto,
+        string $idAcademia,
+        string $idUsuario,
+        string $rol
+    ): array {
+        $sesion = $this->sesionRepo->buscarPorIdYAcademia($idSesion, $idAcademia);
+        if (!$sesion) {
+            throw new ExcepcionApi(
+                'La sesión de asistencia solicitada no existe en esta academia.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
         }
 
-        $sesion = $this->sesionRepo->obtenerPorId($idAcademia, $idSesion);
-        if ($sesion === null) {
-            throw new ExcepcionApi('Sesión de asistencia no encontrada.', ErrorCodes::NO_ENCONTRADO, 404);
+        if ($rol === 'entrenador') {
+            $this->verificarAccesoEntrenadorEquipo(
+                $idUsuario,
+                $sesion['id_equipo'],
+                $sesion['id_temporada'],
+                $idAcademia
+            );
         }
 
-        $this->verificarPermisoEntrenador($idAcademia, $sesion['id_equipo'], $sesion['id_temporada']);
+        $this->validarJugadoresEnPlantel(
+            $dto->registros,
+            $sesion['id_equipo'],
+            $sesion['id_temporada'],
+            $idAcademia
+        );
 
-        Database::beginTransaction();
-        try {
+        return $this->ejecutarEnTransaccion(function () use (
+            $idSesion,
+            $dto,
+            $idAcademia,
+            $idUsuario
+        ): array {
             $guardados = [];
-            foreach ($dto->registros as $item) {
-                $jugador = $this->jugadorRepo->obtenerPorId($idAcademia, $item['id_jugador']);
-                if ($jugador === null) {
-                    throw new ExcepcionApi(
-                        "El jugador {$item['id_jugador']} no pertenece a esta academia.",
-                        ErrorCodes::NO_ENCONTRADO,
-                        404
-                    );
-                }
 
+            foreach ($dto->registros as $registro) {
                 $guardados[] = $this->registroRepo->upsertRegistro([
-                    'id' => $item['id'],
+                    'id' => $registro['id'],
                     'id_academia' => $idAcademia,
                     'id_sesion_asistencia' => $idSesion,
-                    'id_jugador' => $item['id_jugador'],
-                    'estado_asistencia' => $item['estado_asistencia'],
-                    'observaciones' => $item['observaciones'],
+                    'id_jugador' => $registro['id_jugador'],
+                    'estado_asistencia' => $registro['estado_asistencia'],
+                    'observaciones' => $registro['observaciones']
                 ]);
             }
+
+            $sincronizadoEn = $this->sesionRepo->marcarSincronizada($idSesion, $idAcademia);
+            $conteos = $this->calcularConteosRegistros($guardados);
 
             $this->auditoriaRepo->registrar(
                 $idAcademia,
                 $idUsuario,
-                'PASE_LISTA_ASISTENCIA',
+                'GUARDAR_REGISTROS_ASISTENCIA',
                 'sesion_asistencia',
                 $idSesion,
-                ['cantidad_registros' => count($guardados)]
+                [
+                    'total_registros' => count($guardados),
+                    'asistio' => $conteos['total_asistio'],
+                    'no_asistio' => $conteos['total_no_asistio'],
+                    'justificado' => $conteos['total_justificado']
+                ]
             );
 
-            Database::commit();
-            return $guardados;
-        } catch (\Throwable $e) {
-            Database::rollBack();
-            throw $e;
-        }
+            return [
+                'id_sesion' => $idSesion,
+                'sincronizado_en' => $sincronizadoEn,
+                'resumen' => $conteos,
+                'registros' => $guardados
+            ];
+        });
     }
 
-    /**
-     * Sincronización idempotente en lote Offline-First (RF-ASI-03).
-     * Procesa cada sesión en su propia transacción para confirmar UUIDs exitosos sin bloquear el lote.
-     */
-    public function sincronizarLote(SincronizarAsistenciaLoteDTO $dto): array
-    {
-        $idAcademia = ContextoTenant::idAcademia();
-        $idUsuario = Auth::idUsuario();
-        if ($idAcademia === null || $idUsuario === null) {
-            throw new ExcepcionApi('Contexto autenticado requerido.', ErrorCodes::NO_AUTORIZADO, 403);
-        }
-
+    public function sincronizarLote(
+        SincronizarAsistenciaDTO $dto,
+        string $idAcademia,
+        string $idUsuario,
+        string $rol
+    ): array {
         $sincronizadas = [];
         $errores = [];
 
-        foreach ($dto->sesiones as $sesionData) {
-            $idCliente = $sesionData['id'];
+        foreach ($dto->sesiones as $sesionPayload) {
+            $idCliente = $sesionPayload['id'];
 
             try {
-                $equipo = $this->equipoRepo->obtenerPorId($idAcademia, $sesionData['id_equipo']);
-                if ($equipo === null) {
-                    throw new ExcepcionApi('El equipo no pertenece a la academia.', ErrorCodes::NO_ENCONTRADO, 404);
-                }
-
-                $idTemporada = $sesionData['id_temporada'];
-                if ($idTemporada === null) {
-                    $temporadaActiva = $this->temporadaRepo->obtenerActiva($idAcademia);
-                    if ($temporadaActiva === null) {
-                        throw new ExcepcionApi('No existe temporada activa.', ErrorCodes::VALIDACION_FALLIDA, 422);
-                    }
-                    $idTemporada = $temporadaActiva['id'];
-                }
-
-                $this->verificarPermisoEntrenador($idAcademia, $sesionData['id_equipo'], $idTemporada);
-
-                Database::beginTransaction();
-
-                $sesionPersistida = $this->sesionRepo->upsertSincronizacion([
-                    'id' => $idCliente,
-                    'id_academia' => $idAcademia,
-                    'id_equipo' => $sesionData['id_equipo'],
-                    'id_temporada' => $idTemporada,
-                    'fecha' => $sesionData['fecha'],
-                    'hora_inicio' => $sesionData['hora_inicio'],
-                    'lugar' => $sesionData['lugar'],
-                    'observaciones' => $sesionData['observaciones'],
-                    'id_usuario_creador' => $idUsuario,
-                ]);
-
-                $registrosSincronizados = [];
-                foreach ($sesionData['registros'] as $reg) {
-                    $jugador = $this->jugadorRepo->obtenerPorId($idAcademia, $reg['id_jugador']);
-                    if ($jugador === null) {
-                        throw new ExcepcionApi(
-                            "El jugador {$reg['id_jugador']} no pertenece a la academia.",
-                            ErrorCodes::NO_ENCONTRADO,
-                            404
-                        );
-                    }
-
-                    $regPersistido = $this->registroRepo->upsertRegistro([
-                        'id' => $reg['id'],
-                        'id_academia' => $idAcademia,
-                        'id_sesion_asistencia' => $sesionPersistida['id'],
-                        'id_jugador' => $reg['id_jugador'],
-                        'estado_asistencia' => $reg['estado_asistencia'],
-                        'observaciones' => $reg['observaciones'],
-                    ]);
-                    $registrosSincronizados[] = $regPersistido['id'];
-                }
-
-                $this->auditoriaRepo->registrar(
+                $resultado = $this->sincronizarSesionIndividual(
+                    $sesionPayload,
                     $idAcademia,
                     $idUsuario,
-                    'SINCRONIZACION_ASISTENCIA_LOTE',
-                    'sesion_asistencia',
-                    $sesionPersistida['id'],
-                    [
-                        'id_cliente' => $idCliente,
-                        'cantidad_registros' => count($registrosSincronizados),
-                    ]
+                    $rol
                 );
-
-                Database::commit();
-
-                $sincronizadas[] = [
-                    'id_cliente' => $idCliente,
-                    'id_servidor' => $sesionPersistida['id'],
-                    'sincronizado_en' => $sesionPersistida['sincronizado_en'],
-                    'registros_sincronizados' => $registrosSincronizados,
-                ];
+                $sincronizadas[] = $resultado;
             } catch (ExcepcionApi $e) {
-                if (Database::conexion()->inTransaction()) {
-                    Database::rollBack();
-                }
                 $errores[] = [
                     'id_cliente' => $idCliente,
+                    'id_equipo' => $sesionPayload['id_equipo'],
+                    'fecha' => $sesionPayload['fecha'],
                     'codigo' => $e->obtenerCodigoError(),
-                    'mensaje' => $e->getMessage(),
-                ];
-            } catch (\Throwable $e) {
-                if (Database::conexion()->inTransaction()) {
-                    Database::rollBack();
-                }
-                $errores[] = [
-                    'id_cliente' => $idCliente,
-                    'codigo' => ErrorCodes::ERROR_INTERNO_SERVIDOR,
-                    'mensaje' => 'Error al procesar la sesión en el servidor.',
+                    'mensaje' => $e->getMessage()
                 ];
             }
         }
@@ -321,24 +300,266 @@ class AsistenciaService
             'total_recibidas' => count($dto->sesiones),
             'total_sincronizadas' => count($sincronizadas),
             'total_errores' => count($errores),
-            'sincronizadas' => $sincronizadas,
-            'errores' => $errores,
+            'sincronizado_en' => date('c'),
+            'sesiones' => $sincronizadas,
+            'errores' => $errores
         ];
     }
 
-    private function verificarPermisoEntrenador(string $idAcademia, string $idEquipo, string $idTemporada): void
-    {
-        if (Auth::rol() !== 'entrenador') {
-            return;
+    private function sincronizarSesionIndividual(
+        array $sesionPayload,
+        string $idAcademia,
+        string $idUsuario,
+        string $rol
+    ): array {
+        $equipo = $this->obtenerEquipoOError($sesionPayload['id_equipo'], $idAcademia);
+        $temporada = $this->resolverTemporada($idAcademia, $sesionPayload['id_temporada'], true);
+        $idTemporada = $temporada['id'];
+
+        if ($rol === 'entrenador') {
+            $this->verificarAccesoEntrenadorEquipo(
+                $idUsuario,
+                $sesionPayload['id_equipo'],
+                $idTemporada,
+                $idAcademia
+            );
         }
 
-        $idUsuario = Auth::idUsuario();
-        if ($idUsuario === null || !$this->asignacionEntrenadorRepo->estaAsignado($idAcademia, $idUsuario, $idEquipo, $idTemporada)) {
+        if (count($sesionPayload['registros']) > 0) {
+            $this->validarJugadoresEnPlantel(
+                $sesionPayload['registros'],
+                $sesionPayload['id_equipo'],
+                $idTemporada,
+                $idAcademia
+            );
+        }
+
+        return $this->ejecutarEnTransaccion(function () use (
+            $sesionPayload,
+            $idAcademia,
+            $idTemporada,
+            $idUsuario,
+            $equipo
+        ): array {
+            $idCliente = $sesionPayload['id'];
+            $existentePorId = $this->sesionRepo->buscarPorIdYAcademia($idCliente, $idAcademia);
+            $existentePorEquipoFecha = $this->sesionRepo->buscarPorEquipoFechaYAcademia(
+                $sesionPayload['id_equipo'],
+                $sesionPayload['fecha'],
+                $idAcademia
+            );
+
+            if ($existentePorId !== null) {
+                $sesionGuardada = $this->sesionRepo->upsertPorId([
+                    'id' => $idCliente,
+                    'id_academia' => $idAcademia,
+                    'id_equipo' => $sesionPayload['id_equipo'],
+                    'id_temporada' => $idTemporada,
+                    'fecha' => $sesionPayload['fecha'],
+                    'hora_inicio' => $sesionPayload['hora_inicio'],
+                    'lugar' => $sesionPayload['lugar'],
+                    'observaciones' => $sesionPayload['observaciones'],
+                    'id_usuario_creador' => $idUsuario
+                ]);
+            } elseif ($existentePorEquipoFecha !== null) {
+                $sesionGuardada = $this->sesionRepo->actualizarMetadatos(
+                    $existentePorEquipoFecha['id'],
+                    $idAcademia,
+                    [
+                        'hora_inicio' => $sesionPayload['hora_inicio'],
+                        'lugar' => $sesionPayload['lugar'],
+                        'observaciones' => $sesionPayload['observaciones']
+                    ]
+                ) ?? $existentePorEquipoFecha;
+            } else {
+                $sesionGuardada = $this->sesionRepo->upsertPorId([
+                    'id' => $idCliente,
+                    'id_academia' => $idAcademia,
+                    'id_equipo' => $sesionPayload['id_equipo'],
+                    'id_temporada' => $idTemporada,
+                    'fecha' => $sesionPayload['fecha'],
+                    'hora_inicio' => $sesionPayload['hora_inicio'],
+                    'lugar' => $sesionPayload['lugar'],
+                    'observaciones' => $sesionPayload['observaciones'],
+                    'id_usuario_creador' => $idUsuario
+                ]);
+            }
+
+            $idSesionServidor = $sesionGuardada['id'];
+            $registrosGuardados = [];
+
+            foreach ($sesionPayload['registros'] as $registro) {
+                $registrosGuardados[] = $this->registroRepo->upsertRegistro([
+                    'id' => $registro['id'],
+                    'id_academia' => $idAcademia,
+                    'id_sesion_asistencia' => $idSesionServidor,
+                    'id_jugador' => $registro['id_jugador'],
+                    'estado_asistencia' => $registro['estado_asistencia'],
+                    'observaciones' => $registro['observaciones']
+                ]);
+            }
+
+            $sincronizadoEn = $this->sesionRepo->marcarSincronizada($idSesionServidor, $idAcademia)
+                ?? ($sesionGuardada['sincronizado_en'] ?? date('c'));
+
+            $conteos = $this->calcularConteosRegistros($registrosGuardados);
+
+            $this->auditoriaRepo->registrar(
+                $idAcademia,
+                $idUsuario,
+                'SINCRONIZAR_ASISTENCIA_OFFLINE',
+                'sesion_asistencia',
+                $idSesionServidor,
+                [
+                    'id_cliente' => $idCliente,
+                    'id_equipo' => $sesionPayload['id_equipo'],
+                    'equipo_nombre' => $equipo['nombre'],
+                    'fecha' => $sesionPayload['fecha'],
+                    'total_registros' => count($registrosGuardados),
+                    'asistio' => $conteos['total_asistio'],
+                    'no_asistio' => $conteos['total_no_asistio'],
+                    'justificado' => $conteos['total_justificado']
+                ]
+            );
+
+            return [
+                'id_cliente' => $idCliente,
+                'id_servidor' => $idSesionServidor,
+                'id_equipo' => $sesionPayload['id_equipo'],
+                'fecha' => $sesionPayload['fecha'],
+                'total_registros' => count($registrosGuardados),
+                'resumen' => $conteos,
+                'sincronizado_en' => $sincronizadoEn
+            ];
+        });
+    }
+
+    private function obtenerEquipoOError(string $idEquipo, string $idAcademia): array
+    {
+        $equipo = $this->equipoRepo->buscarPorIdYAcademia($idEquipo, $idAcademia);
+        if (!$equipo) {
             throw new ExcepcionApi(
-                'No tiene autorización para gestionar la asistencia de este equipo.',
-                ErrorCodes::NO_AUTORIZADO,
+                'El equipo indicado no existe en esta academia.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        return $equipo;
+    }
+
+    private function resolverTemporada(string $idAcademia, ?string $idTemporada, bool $requerir): ?array
+    {
+        if ($idTemporada !== null && $idTemporada !== '') {
+            $temporada = $this->temporadaRepo->buscarPorIdYAcademia($idTemporada, $idAcademia);
+            if (!$temporada) {
+                throw new ExcepcionApi(
+                    'La temporada indicada no existe en esta academia.',
+                    ErrorCodes::RECURSO_NO_ENCONTRADO,
+                    404
+                );
+            }
+            return $temporada;
+        }
+
+        $activa = $this->temporadaRepo->buscarActivaPorAcademia($idAcademia);
+        if ($activa === null && $requerir) {
+            throw new ExcepcionApi(
+                'No existe una temporada activa configurada en la academia.',
+                ErrorCodes::DATOS_INVALIDOS,
+                422
+            );
+        }
+
+        return $activa;
+    }
+
+    private function verificarAccesoEntrenadorEquipo(
+        string $idUsuario,
+        string $idEquipo,
+        string $idTemporada,
+        string $idAcademia
+    ): void {
+        $asignado = $this->asigEntrenadorRepo->estaEntrenadorAsignadoAEquipo(
+            $idUsuario,
+            $idEquipo,
+            $idTemporada,
+            $idAcademia
+        );
+
+        if (!$asignado) {
+            throw new ExcepcionApi(
+                'Acceso denegado: no estás asignado al cuerpo técnico de este equipo.',
+                ErrorCodes::ACCESO_DENEGADO,
                 403
             );
+        }
+    }
+
+    private function validarJugadoresEnPlantel(
+        array $registros,
+        string $idEquipo,
+        string $idTemporada,
+        string $idAcademia
+    ): void {
+        $plantel = $this->asigJugadorRepo->listarPorEquipoYTemporada($idEquipo, $idTemporada, $idAcademia);
+        $idsPermitidos = [];
+        foreach ($plantel as $jugador) {
+            $idsPermitidos[$jugador['id_jugador']] = true;
+        }
+
+        foreach ($registros as $registro) {
+            if (!isset($idsPermitidos[$registro['id_jugador']])) {
+                throw new ExcepcionApi(
+                    'Uno o más atletas enviados no pertenecen al plantel asignado a este equipo en la temporada.',
+                    ErrorCodes::DATOS_INVALIDOS,
+                    422
+                );
+            }
+        }
+    }
+
+    private function calcularConteosRegistros(array $registros): array
+    {
+        $total = count($registros);
+        $asistio = 0;
+        $noAsistio = 0;
+        $justificado = 0;
+
+        foreach ($registros as $reg) {
+            $estado = $reg['estado_asistencia'] ?? '';
+            if ($estado === 'asistio') {
+                $asistio++;
+            } elseif ($estado === 'no_asistio') {
+                $noAsistio++;
+            } elseif ($estado === 'justificado') {
+                $justificado++;
+            }
+        }
+
+        return [
+            'total_registros' => $total,
+            'total_asistio' => $asistio,
+            'total_no_asistio' => $noAsistio,
+            'total_justificado' => $justificado,
+            'porcentaje_asistencia' => $total > 0 ? round(($asistio / $total) * 100, 1) : 0.0
+        ];
+    }
+
+    private function ejecutarEnTransaccion(callable $operacion): mixed
+    {
+        $pdo = $this->db->obtenerPdo();
+        $pdo->beginTransaction();
+
+        try {
+            $resultado = $operacion();
+            $pdo->commit();
+            return $resultado;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
     }
 }

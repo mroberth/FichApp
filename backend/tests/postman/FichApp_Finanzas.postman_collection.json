@@ -1,0 +1,300 @@
+{
+  "info": {
+    "name": "FichApp - Módulo 5: Motor Financiero y Cobranzas",
+    "description": "Pruebas de integración para RF-FIN-01 a RF-FIN-10: Tasas BCV (manual y API), Políticas de cobranza, Becas, Emisión individual/masiva de obligaciones, Pagos bimonetarios USD/VES, Pronto-pago fraccionado, Libro mayor de saldo a favor, Reversiones no destructivas, Egresos y Resumen KPIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8080" },
+    { "key": "token", "value": "" },
+    { "key": "id_jugador", "value": "" },
+    { "key": "id_representante", "value": "" },
+    { "key": "id_politica", "value": "" },
+    { "key": "id_excepcion", "value": "" },
+    { "key": "id_obligacion", "value": "" },
+    { "key": "id_pago", "value": "" },
+    { "key": "id_movimiento_sf", "value": "" },
+    { "key": "id_gasto", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"obelisco_admin\",\n  \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.token) {",
+              "  pm.collectionVariables.set('token', json.datos.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. RF-FIN-01 · Registrar Tasa BCV Manual",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"valor_tasa\": \"52.45000000\",\n  \"fuente\": \"BCV\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/tasas"
+      }
+    },
+    {
+      "name": "3. RF-FIN-01 · Sincronizar Tasa BCV desde API Externa",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/finanzas/tasas/sincronizar-bcv"
+      }
+    },
+    {
+      "name": "4. RF-FIN-01 · Consultar Tasa BCV Vigente",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/finanzas/tasas/vigente"
+      }
+    },
+    {
+      "name": "5. RF-FIN-02 · Crear Política de Cobranza con Pronto-Pago",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Mensualidad Estándar 2026\",\n  \"monto_ordinario_usd\": \"30.00\",\n  \"aplica_pronto_pago\": true,\n  \"monto_pronto_pago_usd\": \"25.00\",\n  \"dia_limite_pronto_pago\": 5,\n  \"dia_vencimiento_ordinario\": 28,\n  \"vigente_desde\": \"2026-12-01\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/politicas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_politica', json.datos.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. RF-FIN-03 · Crear Beca / Excepción a Jugador",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_jugador\": \"{{id_jugador}}\",\n  \"tipo_excepcion\": \"tarifa_reducida\",\n  \"monto_mensual_usd\": \"15.00\",\n  \"permite_pronto_pago\": true,\n  \"monto_pronto_pago_usd\": \"12.00\",\n  \"vigente_desde\": \"2026-12-01\",\n  \"motivo\": \"Beca deportiva categoría formativa\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/excepciones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_excepcion', json.datos.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. RF-FIN-04 · Generar Mensualidades en Lote (Idempotente)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"anio\": 2026,\n  \"mes\": 12\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/obligaciones/generar-mensualidades"
+      }
+    },
+    {
+      "name": "8. RF-FIN-04 · Listar Obligaciones (desde v_estado_obligacion)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/finanzas/obligaciones?estado=abiertas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.obligaciones && json.datos.obligaciones.length > 0) {",
+              "  pm.collectionVariables.set('id_obligacion', json.datos.obligaciones[0].id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. RF-FIN-05/06/07/08 · Registrar Pago VES con Imputación y Excedente",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_representante\": \"{{id_representante}}\",\n  \"monto_recibido\": \"1800.00\",\n  \"moneda_recibida\": \"VES\",\n  \"metodo_pago\": \"pago_movil\",\n  \"referencia\": \"PM-2026121701\",\n  \"fecha_recepcion\": \"2026-12-03T10:30:00-04:00\",\n  \"clave_idempotencia\": \"test-pago-ves-001\",\n  \"imputaciones\": [\n    {\n      \"id_obligacion\": \"{{id_obligacion}}\",\n      \"monto_imputado_usd\": \"25.00\"\n    }\n  ]\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/pagos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_pago', json.datos.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. RF-FIN-08 · Consultar Estado de Cuenta Familiar",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/finanzas/representantes/{{id_representante}}/estado-cuenta"
+      }
+    },
+    {
+      "name": "11. RF-FIN-08 · Aplicar Saldo a Favor a Obligación",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_representante\": \"{{id_representante}}\",\n  \"id_obligacion\": \"{{id_obligacion}}\",\n  \"monto_usd\": \"5.00\",\n  \"descripcion\": \"Aplicación de excedente a mensualidad\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/saldo-favor/aplicar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.movimiento && json.datos.movimiento.id) {",
+              "  pm.collectionVariables.set('id_movimiento_sf', json.datos.movimiento.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. RF-FIN-09 · Revertir Pago (No Destructivo)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"motivo_reversion\": \"Referencia duplicada reportada por banco\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/pagos/{{id_pago}}/revertir"
+      }
+    },
+    {
+      "name": "13. RF-FIN-10 · Registrar Gasto Operativo",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoria\": \"material_deportivo\",\n  \"concepto\": \"Compra de conos y petos de entrenamiento\",\n  \"monto_original\": \"45.00\",\n  \"moneda\": \"USD\",\n  \"metodo_pago\": \"efectivo_usd\",\n  \"beneficiario\": \"Deportes Barquisimeto\",\n  \"fecha_gasto\": \"2026-12-17\",\n  \"clave_idempotencia\": \"test-gasto-001\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/gastos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.id) {",
+              "  pm.collectionVariables.set('id_gasto', json.datos.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. RF-FIN-10 · Anular Gasto Operativo",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"motivo_anulacion\": \"Compra cancelada por proveedor\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/finanzas/gastos/{{id_gasto}}/anular"
+      }
+    },
+    {
+      "name": "15. Resumen Financiero Ejecutivo (KPIs)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/finanzas/resumen"
+      }
+    }
+  ]
+}

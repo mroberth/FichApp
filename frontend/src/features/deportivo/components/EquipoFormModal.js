@@ -71,9 +71,9 @@ export function EquipoFormModal({
         genero: equipoEditar.genero || 'masculino',
       });
     } else {
-      const primeraActiva = categorias.find((c) => c.estado === 'activo');
+      const activas = categorias.filter((c) => c.estado === 'activo');
       setValores({
-        idCategoria: primeraActiva ? primeraActiva.id : '',
+        idCategoria: activas.length === 1 ? activas[0].id : '',
         nombre: '',
         genero: 'masculino',
       });

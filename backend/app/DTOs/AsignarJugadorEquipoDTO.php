@@ -86,6 +86,13 @@ final readonly class AsignarJugadorEquipoDTO
         return $dorsal;
     }
 
+    public const POSICIONES_PERMITIDAS = [
+        'portero' => 'Portero',
+        'defensa' => 'Defensa',
+        'mediocampista' => 'Mediocampista',
+        'delantero' => 'Delantero',
+    ];
+
     public static function normalizarPosicion(mixed $valor): ?string
     {
         if ($valor === null) {
@@ -97,22 +104,15 @@ final readonly class AsignarJugadorEquipoDTO
             return null;
         }
 
-        if (mb_strlen($posicion) > 30) {
+        $clave = mb_strtolower($posicion);
+        if (!array_key_exists($clave, self::POSICIONES_PERMITIDAS)) {
             throw new ExcepcionApi(
-                'La posición no puede exceder los 30 caracteres.',
+                'La posición debe ser Portero, Defensa, Mediocampista o Delantero.',
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
         }
 
-        if (!preg_match('/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s\-]+$/u', $posicion) || !preg_match('/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/u', $posicion)) {
-            throw new ExcepcionApi(
-                'La posición solo puede contener letras, espacios y guiones.',
-                ErrorCodes::DATOS_INVALIDOS,
-                422
-            );
-        }
-
-        return $posicion;
+        return self::POSICIONES_PERMITIDAS[$clave];
     }
 }

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Core\Auth;
-use App\Core\ContextoTenant;
 use App\Core\Database;
+use App\Core\ErrorCodes;
 use App\Core\ExcepcionApi;
 use App\DTOs\CrearSesionAsistenciaDTO;
 use App\DTOs\GuardarRegistrosAsistenciaDTO;
-use App\DTOs\SincronizarAsistenciaLoteDTO;
+use App\DTOs\SincronizarAsistenciaDTO;
 use App\Repositories\AsignacionEntrenadorRepository;
+use App\Repositories\AsignacionJugadorRepository;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\EquipoRepository;
-use App\Repositories\JugadorRepository;
 use App\Repositories\RegistroAsistenciaRepository;
 use App\Repositories\SesionAsistenciaRepository;
 use App\Repositories\TemporadaRepository;
@@ -24,249 +23,416 @@ use PHPUnit\Framework\TestCase;
 
 final class AsistenciaServiceTest extends TestCase
 {
-    private const string ACADEMIA_ID = '11111111-1111-4111-8111-111111111111';
-    private const string USUARIO_ADMIN_ID = '22222222-2222-4222-8222-222222222222';
-    private const string USUARIO_ENTRENADOR_ID = '33333333-3333-4333-8333-333333333333';
-    private const string EQUIPO_ID = '44444444-4444-4444-8444-444444444444';
-    private const string EQUIPO_AJENO_ID = '55555555-5555-4555-8555-555555555555';
-    private const string TEMPORADA_ID = '66666666-6666-4666-8666-666666666666';
-    private const string JUGADOR_ID = '77777777-7777-4777-8777-777777777777';
-    private const string SESION_UUID = '88888888-8888-4888-8888-888888888888';
-    private const string REGISTRO_UUID = '99999999-9999-4999-8999-999999999999';
+    private const TENANT_ID = '11111111-1111-1111-1111-111111111111';
+    private const ENTRENADOR_ID = '33333333-3333-3333-3333-333333333333';
+    private const EQUIPO_ID = '44444444-4444-4444-4444-444444444441';
+    private const JUGADOR_1_ID = '55555555-5555-5555-5555-555555555551';
+    private const JUGADOR_2_ID = '55555555-5555-5555-5555-555555555552';
+    private const TEMPORADA_ID = '66666666-6666-6666-6666-666666666666';
+    private const SESION_CLIENTE_ID = '77777777-7777-7777-7777-777777777771';
+    private const SESION_SERVIDOR_ID = '77777777-7777-7777-7777-777777777772';
+    private const REGISTRO_1_ID = '88888888-8888-8888-8888-888888888881';
+    private const REGISTRO_2_ID = '88888888-8888-8888-8888-888888888882';
+
+    private SesionAsistenciaRepository $sesionRepo;
+    private RegistroAsistenciaRepository $registroRepo;
+    private EquipoRepository $equipoRepo;
+    private TemporadaRepository $temporadaRepo;
+    private AsignacionEntrenadorRepository $asigEntrenadorRepo;
+    private AsignacionJugadorRepository $asigJugadorRepo;
+    private AuditoriaRepository $auditoriaRepo;
+    private Database $db;
+    private PDO $pdo;
+    private AsistenciaService $servicio;
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->sesionRepo = $this->createMock(SesionAsistenciaRepository::class);
+        $this->registroRepo = $this->createMock(RegistroAsistenciaRepository::class);
+        $this->equipoRepo = $this->createMock(EquipoRepository::class);
+        $this->temporadaRepo = $this->createMock(TemporadaRepository::class);
+        $this->asigEntrenadorRepo = $this->createMock(AsignacionEntrenadorRepository::class);
+        $this->asigJugadorRepo = $this->createMock(AsignacionJugadorRepository::class);
+        $this->auditoriaRepo = $this->createMock(AuditoriaRepository::class);
+        $this->db = $this->createMock(Database::class);
+        $this->pdo = $this->createMock(PDO::class);
 
-        $pdoMock = $this->createMock(PDO::class);
-        $pdoMock->method('inTransaction')->willReturn(false);
-        $pdoMock->method('beginTransaction')->willReturn(true);
-        $pdoMock->method('commit')->willReturn(true);
-        $pdoMock->method('rollBack')->willReturn(true);
-        Database::inyectarConexion($pdoMock);
+        $this->db->method('obtenerPdo')->willReturn($this->pdo);
 
-        ContextoTenant::establecer(self::ACADEMIA_ID);
-        Auth::establecer([
-            'id' => self::USUARIO_ADMIN_ID,
-            'rol' => 'administrador',
-            'id_academia' => self::ACADEMIA_ID,
-        ]);
+        $this->servicio = new AsistenciaService(
+            $this->sesionRepo,
+            $this->registroRepo,
+            $this->equipoRepo,
+            $this->temporadaRepo,
+            $this->asigEntrenadorRepo,
+            $this->asigJugadorRepo,
+            $this->auditoriaRepo,
+            $this->db
+        );
     }
 
-    protected function tearDown(): void
+    public function testCrearSesionExitosamenteComoEntrenadorAsignadoConAuditoria(): void
     {
-        Database::limpiarConexion();
-        ContextoTenant::limpiar();
-        Auth::limpiar();
-        parent::tearDown();
-    }
-
-    public function testAperturaSesionExitosaYRechazoPorDuplicadoEnMismaFecha(): void
-    {
-        $sesionRepo = $this->createMock(SesionAsistenciaRepository::class);
-        $registroRepo = $this->createMock(RegistroAsistenciaRepository::class);
-        $equipoRepo = $this->createMock(EquipoRepository::class);
-        $temporadaRepo = $this->createMock(TemporadaRepository::class);
-        $jugadorRepo = $this->createMock(JugadorRepository::class);
-        $entrenadorRepo = $this->createMock(AsignacionEntrenadorRepository::class);
-        $auditoriaRepo = $this->createMock(AuditoriaRepository::class);
-
-        $equipoRepo->method('obtenerPorId')->willReturn([
-            'id' => self::EQUIPO_ID,
-            'estado' => 'activo',
-        ]);
-        $temporadaRepo->method('obtenerActiva')->willReturn([
-            'id' => self::TEMPORADA_ID,
-            'es_activa' => true,
+        $dto = CrearSesionAsistenciaDTO::desdePeticion([
+            'id_equipo' => self::EQUIPO_ID,
+            'fecha' => '2026-12-17',
+            'hora_inicio' => '16:30',
+            'lugar' => 'Cancha Principal Obelisco',
+            'observaciones' => 'Entrenamiento táctico'
         ]);
 
-        // Primera llamada: no existe sesión; Segunda llamada: ya existe
-        $sesionRepo->expects($this->exactly(2))
-            ->method('obtenerPorEquipoYFecha')
-            ->with(self::ACADEMIA_ID, self::EQUIPO_ID, '2026-12-02')
-            ->willReturnOnConsecutiveCalls(null, ['id' => self::SESION_UUID]);
+        $this->assertSame('16:30:00', $dto->horaInicio);
 
-        $sesionRepo->expects($this->once())
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->with(self::EQUIPO_ID, self::TENANT_ID)
+            ->willReturn(['id' => self::EQUIPO_ID, 'nombre' => 'Sub-13 A', 'estado' => 'activo']);
+
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->with(self::TENANT_ID)
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026', 'anio' => 2026, 'periodo' => 'clausura']);
+
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')
+            ->with(self::ENTRENADOR_ID, self::EQUIPO_ID, self::TEMPORADA_ID, self::TENANT_ID)
+            ->willReturn(true);
+
+        $this->sesionRepo->method('buscarPorEquipoFechaYAcademia')->willReturn(null);
+
+        $this->pdo->expects($this->once())->method('beginTransaction');
+        $this->pdo->expects($this->once())->method('commit');
+
+        $this->sesionRepo->expects($this->once())
             ->method('crear')
             ->willReturn([
-                'id' => self::SESION_UUID,
-                'id_academia' => self::ACADEMIA_ID,
+                'id' => self::SESION_SERVIDOR_ID,
+                'id_academia' => self::TENANT_ID,
                 'id_equipo' => self::EQUIPO_ID,
                 'id_temporada' => self::TEMPORADA_ID,
-                'fecha' => '2026-12-02',
+                'fecha' => '2026-12-17',
+                'hora_inicio' => '16:30:00',
+                'lugar' => 'Cancha Principal Obelisco',
+                'observaciones' => 'Entrenamiento táctico',
+                'id_usuario_creador' => self::ENTRENADOR_ID,
+                'creado_en' => '2026-12-17T16:30:00Z',
+                'sincronizado_en' => '2026-12-17T16:30:00Z'
             ]);
 
-        $auditoriaRepo->expects($this->once())->method('registrar');
+        $this->auditoriaRepo->expects($this->once())
+            ->method('registrar')
+            ->with(
+                self::TENANT_ID,
+                self::ENTRENADOR_ID,
+                'CREAR_SESION_ASISTENCIA',
+                'sesion_asistencia',
+                self::SESION_SERVIDOR_ID
+            );
 
-        $servicio = new AsistenciaService(
-            $sesionRepo,
-            $registroRepo,
-            $equipoRepo,
-            $temporadaRepo,
-            $jugadorRepo,
-            $entrenadorRepo,
-            $auditoriaRepo
-        );
+        $res = $this->servicio->crearSesion($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
 
-        $dto = CrearSesionAsistenciaDTO::desdeArray([
-            'id' => self::SESION_UUID,
+        $this->assertSame(self::SESION_SERVIDOR_ID, $res['id']);
+        $this->assertSame('Sub-13 A', $res['equipo_nombre']);
+    }
+
+    public function testCrearSesionRechazaDuplicadoMismoEquipoYFecha(): void
+    {
+        $dto = CrearSesionAsistenciaDTO::desdePeticion([
             'id_equipo' => self::EQUIPO_ID,
-            'fecha' => '2026-12-02',
-            'lugar' => 'Cancha Principal',
+            'fecha' => '2026-12-17'
         ]);
 
-        $creada = $servicio->crearSesion($dto);
-        $this->assertSame(self::SESION_UUID, $creada['id']);
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->willReturn(['id' => self::EQUIPO_ID, 'nombre' => 'Sub-13 A', 'estado' => 'activo']);
+
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026']);
+
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(true);
+
+        $this->sesionRepo->method('buscarPorEquipoFechaYAcademia')
+            ->with(self::EQUIPO_ID, '2026-12-17', self::TENANT_ID)
+            ->willReturn(['id' => self::SESION_SERVIDOR_ID]);
 
         $this->expectException(ExcepcionApi::class);
         $this->expectExceptionCode(409);
-        $servicio->crearSesion($dto);
+
+        try {
+            $this->servicio->crearSesion($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::CONFLICTO_REGISTRO, $e->obtenerCodigoError());
+            throw $e;
+        }
     }
 
-    public function testValidacionEstadosPermitidosEnPaseDeLista(): void
+    public function testCrearSesionRechazaEntrenadorNoAsignadoAlEquipo(): void
     {
-        $dtoValido = GuardarRegistrosAsistenciaDTO::desdeArray([
-            'registros' => [
-                ['id_jugador' => self::JUGADOR_ID, 'estado_asistencia' => 'asistio'],
-                ['id_jugador' => self::JUGADOR_ID, 'estado_asistencia' => 'no_asistio'],
-                ['id_jugador' => self::JUGADOR_ID, 'estado_asistencia' => 'justificado', 'observaciones' => 'Reposo médico'],
-            ],
-        ]);
-        $this->assertCount(3, $dtoValido->registros);
-
-        $this->expectException(ExcepcionApi::class);
-        $this->expectExceptionCode(422);
-        GuardarRegistrosAsistenciaDTO::desdeArray([
-            'registros' => [
-                ['id_jugador' => self::JUGADOR_ID, 'estado_asistencia' => 'tardanza_invalida'],
-            ],
-        ]);
-    }
-
-    public function testIdempotenciaSincronizacionLoteSinDuplicarFilas(): void
-    {
-        $sesionesAlmacenadas = [];
-        $registrosAlmacenados = [];
-
-        $sesionRepo = $this->createMock(SesionAsistenciaRepository::class);
-        $sesionRepo->method('upsertSincronizacion')
-            ->willReturnCallback(function (array $datos) use (&$sesionesAlmacenadas): array {
-                $sesionesAlmacenadas[$datos['id']] = [
-                    'id' => $datos['id'],
-                    'id_academia' => $datos['id_academia'],
-                    'id_equipo' => $datos['id_equipo'],
-                    'id_temporada' => $datos['id_temporada'],
-                    'fecha' => $datos['fecha'],
-                    'sincronizado_en' => '2026-12-02T13:30:00Z',
-                ];
-                return $sesionesAlmacenadas[$datos['id']];
-            });
-
-        $registroRepo = $this->createMock(RegistroAsistenciaRepository::class);
-        $registroRepo->method('upsertRegistro')
-            ->willReturnCallback(function (array $datos) use (&$registrosAlmacenados): array {
-                $clave = $datos['id_sesion_asistencia'] . ':' . $datos['id_jugador'];
-                $registrosAlmacenados[$clave] = [
-                    'id' => $datos['id'],
-                    'id_sesion_asistencia' => $datos['id_sesion_asistencia'],
-                    'id_jugador' => $datos['id_jugador'],
-                    'estado_asistencia' => $datos['estado_asistencia'],
-                ];
-                return $registrosAlmacenados[$clave];
-            });
-
-        $equipoRepo = $this->createMock(EquipoRepository::class);
-        $equipoRepo->method('obtenerPorId')->willReturn(['id' => self::EQUIPO_ID, 'estado' => 'activo']);
-
-        $temporadaRepo = $this->createMock(TemporadaRepository::class);
-        $temporadaRepo->method('obtenerActiva')->willReturn(['id' => self::TEMPORADA_ID, 'es_activa' => true]);
-
-        $jugadorRepo = $this->createMock(JugadorRepository::class);
-        $jugadorRepo->method('obtenerPorId')->willReturn(['id' => self::JUGADOR_ID]);
-
-        $entrenadorRepo = $this->createMock(AsignacionEntrenadorRepository::class);
-        $auditoriaRepo = $this->createMock(AuditoriaRepository::class);
-
-        $servicio = new AsistenciaService(
-            $sesionRepo,
-            $registroRepo,
-            $equipoRepo,
-            $temporadaRepo,
-            $jugadorRepo,
-            $entrenadorRepo,
-            $auditoriaRepo
-        );
-
-        $dto = SincronizarAsistenciaLoteDTO::desdeArray([
-            'sesiones' => [
-                [
-                    'id' => self::SESION_UUID,
-                    'id_equipo' => self::EQUIPO_ID,
-                    'id_temporada' => self::TEMPORADA_ID,
-                    'fecha' => '2026-12-02',
-                    'registros' => [
-                        [
-                            'id' => self::REGISTRO_UUID,
-                            'id_jugador' => self::JUGADOR_ID,
-                            'estado_asistencia' => 'asistio',
-                        ],
-                    ],
-                ],
-            ],
+        $dto = CrearSesionAsistenciaDTO::desdePeticion([
+            'id_equipo' => self::EQUIPO_ID,
+            'fecha' => '2026-12-17'
         ]);
 
-        // Enviar el mismo lote dos veces seguidas
-        $res1 = $servicio->sincronizarLote($dto);
-        $res2 = $servicio->sincronizarLote($dto);
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->willReturn(['id' => self::EQUIPO_ID, 'nombre' => 'Sub-13 A', 'estado' => 'activo']);
 
-        $this->assertSame(1, $res1['total_sincronizadas']);
-        $this->assertSame(1, $res2['total_sincronizadas']);
-        $this->assertCount(1, $sesionesAlmacenadas);
-        $this->assertCount(1, $registrosAlmacenados);
-    }
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026']);
 
-    public function testAislamientoPorRolEntrenadorYMultiTenancy(): void
-    {
-        Auth::establecer([
-            'id' => self::USUARIO_ENTRENADOR_ID,
-            'rol' => 'entrenador',
-            'id_academia' => self::ACADEMIA_ID,
-        ]);
-
-        $sesionRepo = $this->createMock(SesionAsistenciaRepository::class);
-        $registroRepo = $this->createMock(RegistroAsistenciaRepository::class);
-        $equipoRepo = $this->createMock(EquipoRepository::class);
-        $temporadaRepo = $this->createMock(TemporadaRepository::class);
-        $jugadorRepo = $this->createMock(JugadorRepository::class);
-        $entrenadorRepo = $this->createMock(AsignacionEntrenadorRepository::class);
-        $auditoriaRepo = $this->createMock(AuditoriaRepository::class);
-
-        $equipoRepo->method('obtenerPorId')->willReturn(['id' => self::EQUIPO_AJENO_ID, 'estado' => 'activo']);
-        $temporadaRepo->method('obtenerActiva')->willReturn(['id' => self::TEMPORADA_ID, 'es_activa' => true]);
-
-        // El entrenador NO está asignado al equipo ajeno
-        $entrenadorRepo->expects($this->once())
-            ->method('estaAsignado')
-            ->with(self::ACADEMIA_ID, self::USUARIO_ENTRENADOR_ID, self::EQUIPO_AJENO_ID, self::TEMPORADA_ID)
-            ->willReturn(false);
-
-        $servicio = new AsistenciaService(
-            $sesionRepo,
-            $registroRepo,
-            $equipoRepo,
-            $temporadaRepo,
-            $jugadorRepo,
-            $entrenadorRepo,
-            $auditoriaRepo
-        );
-
-        $dto = CrearSesionAsistenciaDTO::desdeArray([
-            'id_equipo' => self::EQUIPO_AJENO_ID,
-            'fecha' => '2026-12-02',
-        ]);
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(false);
 
         $this->expectException(ExcepcionApi::class);
         $this->expectExceptionCode(403);
-        $servicio->crearSesion($dto);
+
+        try {
+            $this->servicio->crearSesion($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::ACCESO_DENEGADO, $e->obtenerCodigoError());
+            throw $e;
+        }
+    }
+
+    public function testGuardarRegistrosAsistenciaEjecutaUpsertYAuditoria(): void
+    {
+        $dto = GuardarRegistrosAsistenciaDTO::desdePeticion([
+            'registros' => [
+                ['id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'asistio'],
+                ['id_jugador' => self::JUGADOR_2_ID, 'estado_asistencia' => 'justificado', 'observaciones' => 'Reposo médico']
+            ]
+        ]);
+
+        $this->sesionRepo->method('buscarPorIdYAcademia')
+            ->with(self::SESION_SERVIDOR_ID, self::TENANT_ID)
+            ->willReturn([
+                'id' => self::SESION_SERVIDOR_ID,
+                'id_equipo' => self::EQUIPO_ID,
+                'id_temporada' => self::TEMPORADA_ID
+            ]);
+
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(true);
+
+        $this->asigJugadorRepo->method('listarPorEquipoYTemporada')
+            ->willReturn([
+                ['id_jugador' => self::JUGADOR_1_ID],
+                ['id_jugador' => self::JUGADOR_2_ID]
+            ]);
+
+        $this->pdo->expects($this->once())->method('beginTransaction');
+        $this->pdo->expects($this->once())->method('commit');
+
+        $this->registroRepo->expects($this->exactly(2))
+            ->method('upsertRegistro')
+            ->willReturnOnConsecutiveCalls(
+                ['id' => self::REGISTRO_1_ID, 'id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'asistio', 'observaciones' => null],
+                ['id' => self::REGISTRO_2_ID, 'id_jugador' => self::JUGADOR_2_ID, 'estado_asistencia' => 'justificado', 'observaciones' => 'Reposo médico']
+            );
+
+        $this->sesionRepo->expects($this->once())
+            ->method('marcarSincronizada')
+            ->willReturn('2026-12-17T17:00:00Z');
+
+        $this->auditoriaRepo->expects($this->once())->method('registrar');
+
+        $res = $this->servicio->guardarRegistros(
+            self::SESION_SERVIDOR_ID,
+            $dto,
+            self::TENANT_ID,
+            self::ENTRENADOR_ID,
+            'entrenador'
+        );
+
+        $this->assertSame(2, $res['resumen']['total_registros']);
+        $this->assertSame(1, $res['resumen']['total_asistio']);
+        $this->assertSame(1, $res['resumen']['total_justificado']);
+        $this->assertSame(50.0, $res['resumen']['porcentaje_asistencia']);
+    }
+
+    public function testGuardarRegistrosRechazaAtletaFueraDelPlantel(): void
+    {
+        $dto = GuardarRegistrosAsistenciaDTO::desdePeticion([
+            'registros' => [
+                ['id_jugador' => self::JUGADOR_2_ID, 'estado_asistencia' => 'asistio']
+            ]
+        ]);
+
+        $this->sesionRepo->method('buscarPorIdYAcademia')->willReturn([
+            'id' => self::SESION_SERVIDOR_ID,
+            'id_equipo' => self::EQUIPO_ID,
+            'id_temporada' => self::TEMPORADA_ID
+        ]);
+
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(true);
+        $this->asigJugadorRepo->method('listarPorEquipoYTemporada')->willReturn([
+            ['id_jugador' => self::JUGADOR_1_ID]
+        ]);
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        $this->servicio->guardarRegistros(
+            self::SESION_SERVIDOR_ID,
+            $dto,
+            self::TENANT_ID,
+            self::ENTRENADOR_ID,
+            'entrenador'
+        );
+    }
+
+    public function testDtoRegistrosRechazaEstadoInvalido(): void
+    {
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        GuardarRegistrosAsistenciaDTO::desdePeticion([
+            'registros' => [
+                ['id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'tarde']
+            ]
+        ]);
+    }
+
+    public function testDtoRegistrosRechazaJugadoresDuplicadosEnMismaSesion(): void
+    {
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        GuardarRegistrosAsistenciaDTO::desdePeticion([
+            'registros' => [
+                ['id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'asistio'],
+                ['id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'no_asistio']
+            ]
+        ]);
+    }
+
+    public function testSincronizarLoteOfflineCreaSesionYRegistrosIdempotentes(): void
+    {
+        $dto = SincronizarAsistenciaDTO::desdePeticion([
+            'sesiones' => [
+                [
+                    'id' => self::SESION_CLIENTE_ID,
+                    'id_equipo' => self::EQUIPO_ID,
+                    'fecha' => '2026-12-17',
+                    'hora_inicio' => '17:00',
+                    'lugar' => 'Cancha Auxiliar',
+                    'registros' => [
+                        ['id' => self::REGISTRO_1_ID, 'id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'asistio'],
+                        ['id' => self::REGISTRO_2_ID, 'id_jugador' => self::JUGADOR_2_ID, 'estado_asistencia' => 'no_asistio']
+                    ]
+                ]
+            ]
+        ]);
+
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->willReturn(['id' => self::EQUIPO_ID, 'nombre' => 'Sub-13 A', 'estado' => 'activo']);
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026']);
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(true);
+        $this->asigJugadorRepo->method('listarPorEquipoYTemporada')->willReturn([
+            ['id_jugador' => self::JUGADOR_1_ID],
+            ['id_jugador' => self::JUGADOR_2_ID]
+        ]);
+
+        $this->sesionRepo->method('buscarPorIdYAcademia')->willReturn(null);
+        $this->sesionRepo->method('buscarPorEquipoFechaYAcademia')->willReturn(null);
+
+        $this->pdo->expects($this->once())->method('beginTransaction');
+        $this->pdo->expects($this->once())->method('commit');
+
+        $this->sesionRepo->expects($this->once())
+            ->method('upsertPorId')
+            ->willReturn([
+                'id' => self::SESION_CLIENTE_ID,
+                'sincronizado_en' => '2026-12-17T18:00:00Z'
+            ]);
+
+        $this->registroRepo->expects($this->exactly(2))
+            ->method('upsertRegistro')
+            ->willReturnOnConsecutiveCalls(
+                ['id' => self::REGISTRO_1_ID, 'estado_asistencia' => 'asistio'],
+                ['id' => self::REGISTRO_2_ID, 'estado_asistencia' => 'no_asistio']
+            );
+
+        $this->sesionRepo->method('marcarSincronizada')->willReturn('2026-12-17T18:00:00Z');
+        $this->auditoriaRepo->expects($this->once())->method('registrar');
+
+        $res = $this->servicio->sincronizarLote($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
+
+        $this->assertSame(1, $res['total_recibidas']);
+        $this->assertSame(1, $res['total_sincronizadas']);
+        $this->assertSame(0, $res['total_errores']);
+        $this->assertSame(self::SESION_CLIENTE_ID, $res['sesiones'][0]['id_cliente']);
+        $this->assertSame(self::SESION_CLIENTE_ID, $res['sesiones'][0]['id_servidor']);
+        $this->assertSame(2, $res['sesiones'][0]['total_registros']);
+    }
+
+    public function testSincronizarLoteOfflineReconciliaSesionExistentePorEquipoYFecha(): void
+    {
+        $dto = SincronizarAsistenciaDTO::desdePeticion([
+            'sesiones' => [
+                [
+                    'id' => self::SESION_CLIENTE_ID,
+                    'id_equipo' => self::EQUIPO_ID,
+                    'fecha' => '2026-12-17',
+                    'lugar' => 'Cancha Principal',
+                    'registros' => [
+                        ['id' => self::REGISTRO_1_ID, 'id_jugador' => self::JUGADOR_1_ID, 'estado_asistencia' => 'asistio']
+                    ]
+                ]
+            ]
+        ]);
+
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->willReturn(['id' => self::EQUIPO_ID, 'nombre' => 'Sub-13 A', 'estado' => 'activo']);
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026']);
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(true);
+        $this->asigJugadorRepo->method('listarPorEquipoYTemporada')->willReturn([
+            ['id_jugador' => self::JUGADOR_1_ID]
+        ]);
+
+        $this->sesionRepo->method('buscarPorIdYAcademia')->willReturn(null);
+        $this->sesionRepo->method('buscarPorEquipoFechaYAcademia')
+            ->willReturn(['id' => self::SESION_SERVIDOR_ID, 'sincronizado_en' => '2026-12-17T17:00:00Z']);
+
+        $this->sesionRepo->expects($this->once())
+            ->method('actualizarMetadatos')
+            ->with(self::SESION_SERVIDOR_ID, self::TENANT_ID, $this->anything())
+            ->willReturn(['id' => self::SESION_SERVIDOR_ID, 'sincronizado_en' => '2026-12-17T18:10:00Z']);
+
+        $this->registroRepo->expects($this->once())
+            ->method('upsertRegistro')
+            ->willReturn(['id' => self::REGISTRO_1_ID, 'estado_asistencia' => 'asistio']);
+
+        $this->sesionRepo->method('marcarSincronizada')->willReturn('2026-12-17T18:10:00Z');
+
+        $res = $this->servicio->sincronizarLote($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
+
+        $this->assertSame(1, $res['total_sincronizadas']);
+        $this->assertSame(self::SESION_CLIENTE_ID, $res['sesiones'][0]['id_cliente']);
+        $this->assertSame(self::SESION_SERVIDOR_ID, $res['sesiones'][0]['id_servidor']);
+    }
+
+    public function testSincronizarLoteAislaErroresSinBloquearOtrasSesiones(): void
+    {
+        $equipoNoAsignado = '44444444-4444-4444-4444-444444444499';
+        $dto = SincronizarAsistenciaDTO::desdePeticion([
+            'sesiones' => [
+                [
+                    'id' => self::SESION_CLIENTE_ID,
+                    'id_equipo' => $equipoNoAsignado,
+                    'fecha' => '2026-12-17',
+                    'registros' => []
+                ]
+            ]
+        ]);
+
+        $this->equipoRepo->method('buscarPorIdYAcademia')
+            ->with($equipoNoAsignado, self::TENANT_ID)
+            ->willReturn(['id' => $equipoNoAsignado, 'nombre' => 'Sub-17 B', 'estado' => 'activo']);
+        $this->temporadaRepo->method('buscarActivaPorAcademia')
+            ->willReturn(['id' => self::TEMPORADA_ID, 'nombre' => 'Torneo Clausura 2026']);
+        $this->asigEntrenadorRepo->method('estaEntrenadorAsignadoAEquipo')->willReturn(false);
+
+        $res = $this->servicio->sincronizarLote($dto, self::TENANT_ID, self::ENTRENADOR_ID, 'entrenador');
+
+        $this->assertSame(1, $res['total_recibidas']);
+        $this->assertSame(0, $res['total_sincronizadas']);
+        $this->assertSame(1, $res['total_errores']);
+        $this->assertSame(ErrorCodes::ACCESO_DENEGADO, $res['errores'][0]['codigo']);
     }
 }

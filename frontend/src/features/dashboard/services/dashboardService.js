@@ -13,6 +13,7 @@ export const dashboardService = {
       jugadoresActivosRes,
       jugadoresTotalRes,
       usuariosRaw,
+      finanzasResumen,
     ] = await Promise.all([
       httpClient.get('/api/v1/temporadas/activa').catch((err) => {
         if (err?.status === 404) {
@@ -25,6 +26,7 @@ export const dashboardService = {
       httpClient.get('/api/v1/jugadores?estado=activo&limite=1'),
       httpClient.get('/api/v1/jugadores?limite=1'),
       httpClient.get('/api/v1/usuarios'),
+      httpClient.get('/api/v1/finanzas/resumen').catch(() => null),
     ]);
 
     const temporadaActiva =
@@ -82,6 +84,33 @@ export const dashboardService = {
         ruta: '/(app)/personal',
       });
     }
+    if (finanzasResumen && !finanzasResumen.tasa_bcv_vigente) {
+      alertas.push({
+        id: 'sin-tasa-bcv',
+        nivel: 'advertencia',
+        titulo: 'Falta tasa BCV vigente',
+        descripcion: 'Sincroniza o carga la tasa USD/VES para registrar cobros y egresos en bolívares.',
+        ruta: '/(app)/finanzas-config',
+      });
+    }
+    if (finanzasResumen && !finanzasResumen.politica_vigente) {
+      alertas.push({
+        id: 'sin-politica-cobranza',
+        nivel: 'info',
+        titulo: 'Configura la política de mensualidad',
+        descripcion: 'Define el monto base en USD y si deseas activar pronto-pago.',
+        ruta: '/(app)/finanzas-config',
+      });
+    }
+    if (finanzasResumen && Number(finanzasResumen?.cartera?.obligaciones_vencidas ?? 0) > 0) {
+      alertas.push({
+        id: 'obligaciones-vencidas',
+        nivel: 'advertencia',
+        titulo: `${finanzasResumen.cartera.obligaciones_vencidas} obligaciones vencidas`,
+        descripcion: `Cartera vencida de $${Number(finanzasResumen.cartera.total_vencido_usd ?? 0).toFixed(2)} pendiente de gestión.`,
+        ruta: '/(app)/obligaciones',
+      });
+    }
 
     return {
       temporadaActiva,
@@ -92,6 +121,7 @@ export const dashboardService = {
       categoriasActivas,
       personalActivo,
       entrenadoresActivos,
+      finanzasResumen,
       alertas,
     };
   },

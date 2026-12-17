@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
+  Coins,
   Info,
   LogOut,
   Shield,
@@ -178,6 +179,7 @@ export function DashboardScreen() {
     }
 
     const alertas = datos?.alertas || [];
+    const tasaBcv = datos?.finanzasResumen?.tasa_bcv_vigente || null;
 
     return (
       <>
@@ -191,6 +193,65 @@ export function DashboardScreen() {
           >
             Pulso del club
           </Text>
+
+          <Pressable
+            onPress={() =>
+              router.navigate({
+                pathname: "/(app)/finanzas-config",
+                params: { tab: "tasas" },
+              })
+            }
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.tarjetaTasaBcv,
+              {
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgSurface,
+                borderColor: colors.borderSubtle,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.iconoLista,
+                { backgroundColor: colors.brandPrimarySoft },
+              ]}
+            >
+              <Coins
+                size={18}
+                strokeWidth={1.75}
+                color={colors.brandInteractive}
+              />
+            </View>
+            <View style={styles.textosLista}>
+              <Text
+                style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                Tasa oficial BCV vigente
+              </Text>
+              <Text
+                style={[
+                  TYPOGRAPHY.cardTitle,
+                  TABULAR_NUMS,
+                  { color: colors.textPrimary },
+                ]}
+                numberOfLines={1}
+              >
+                {tasaBcv
+                  ? `1 USD = Bs. ${Number(tasaBcv.valor_tasa).toFixed(4)}`
+                  : "Sin tasa BCV registrada"}
+              </Text>
+            </View>
+            <Badge
+              etiqueta={tasaBcv ? "BCV" : "Pendiente"}
+              variante={tasaBcv ? "marca" : "advertencia"}
+            />
+            <ChevronRight
+              size={18}
+              strokeWidth={1.75}
+              color={colors.textMuted}
+            />
+          </Pressable>
 
           <View style={styles.filaKpi}>
             <MetricCard
@@ -236,11 +297,20 @@ export function DashboardScreen() {
               onPress={() => router.navigate("/(app)/personal")}
             />
             <MetricCard
-              etiqueta="Cobranzas"
-              valor="Pendiente"
-              subtitulo="Módulo de Fase 5 (USD / VES)"
+              etiqueta="Recaudado mes"
+              valor={`$${Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0).toFixed(2)}`}
+              subtitulo={`Por cobrar: $${Number(datos?.finanzasResumen?.cartera?.total_pendiente_usd ?? 0).toFixed(2)}`}
+              estado={
+                Number(datos?.finanzasResumen?.ingresos?.total_usd ?? 0) > 0
+                  ? "exito"
+                  : "neutro"
+              }
               icono={
-                <Wallet size={16} strokeWidth={1.75} color={colors.textMuted} />
+                <Wallet
+                  size={16}
+                  strokeWidth={1.75}
+                  color={colors.brandInteractive}
+                />
               }
               onPress={() => router.navigate("/(app)/finanzas")}
             />
@@ -432,8 +502,21 @@ export function DashboardScreen() {
                 />
               }
               titulo="Finanzas y Cobranzas"
-              subtitulo="Tasa BCV, mensualidades y saldo a favor"
-              badge={<Badge etiqueta="Fase 5" variante="neutro" />}
+              subtitulo={
+                datos?.finanzasResumen?.tasa_bcv_vigente
+                  ? `BCV Bs. ${Number(datos.finanzasResumen.tasa_bcv_vigente.valor_tasa).toFixed(2)} · Mensualidades y saldo a favor`
+                  : "Tasa BCV, mensualidades y saldo a favor"
+              }
+              badge={
+                Number(
+                  datos?.finanzasResumen?.cartera?.obligaciones_vencidas ?? 0,
+                ) > 0 ? (
+                  <Badge
+                    etiqueta={`${datos.finanzasResumen.cartera.obligaciones_vencidas} venc.`}
+                    variante="peligro"
+                  />
+                ) : null
+              }
               onPress={() => router.navigate("/(app)/finanzas")}
             />
           </View>
@@ -551,7 +634,12 @@ export function DashboardScreen() {
                 return (
                   <React.Fragment key={equipo.id_asignacion || equipo.id}>
                     <Pressable
-                      onPress={() => router.navigate("/(app)/deportivo")}
+                      onPress={() =>
+                        router.navigate({
+                          pathname: "/(app)/planteles",
+                          params: { idEquipo: equipo.id_equipo || equipo.id },
+                        })
+                      }
                       accessibilityRole="button"
                       style={({ pressed }) => [
                         styles.filaLista,
@@ -645,7 +733,6 @@ export function DashboardScreen() {
               }
               titulo="Pase de asistencia"
               subtitulo="Registro offline-first por sesión de práctica"
-              badge={<Badge etiqueta="Fase 4" variante="neutro" />}
               onPress={() => router.navigate("/(app)/asistencia")}
             />
           </View>
@@ -776,6 +863,15 @@ const styles = StyleSheet.create({
   filaKpi: {
     flexDirection: "row",
     gap: SPACING.md,
+  },
+  tarjetaTasaBcv: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.md + 2,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
   },
   contenedorLista: {
     borderRadius: RADIUS.lg,
