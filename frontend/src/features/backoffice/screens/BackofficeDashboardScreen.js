@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
+  Bell,
   Building2,
   CheckCircle2,
   ChevronRight,
@@ -25,6 +26,7 @@ import { ConfirmBottomSheet } from '../../../shared/components/ConfirmBottomShee
 import { MetricCard } from '../../../shared/components/MetricCard';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { StateView } from '../../../shared/components/StateView';
+import { Toast } from '../../../shared/components/Toast';
 import {
   RADIUS,
   SPACING,
@@ -56,6 +58,11 @@ export function BackofficeDashboardScreen() {
 
   const [mostrarConfirmarSalida, setMostrarConfirmarSalida] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
+  const [toast, setToast] = useState({
+    visible: false,
+    mensaje: '',
+    variante: 'info',
+  });
 
   const nombreCompleto =
     [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' ') || 'Superadministrador';
@@ -97,14 +104,40 @@ export function BackofficeDashboardScreen() {
         titulo="FichApp SaaS"
         subtitulo="Backoffice global de academias"
         accionDerecha={
-          <Pressable
-            onPress={() => setMostrarConfirmarSalida(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-            style={[styles.botonHeroCircular, { backgroundColor: colors.overlayLight }]}
-          >
-            <LogOut size={18} strokeWidth={1.75} color={colors.textOnHero} />
-          </Pressable>
+          <View style={styles.accionesHero}>
+            <Pressable
+              onPress={() =>
+                setToast({
+                  visible: true,
+                  mensaje:
+                    'El centro de notificaciones estará disponible próximamente.',
+                  variante: 'info',
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Notificaciones"
+              style={[styles.botonHeroCircular, { backgroundColor: colors.overlayLight }]}
+            >
+              <Bell size={18} strokeWidth={1.75} color={colors.textOnHero} />
+              {alertas.length > 0 ? (
+                <View
+                  style={[
+                    styles.puntoNotificacion,
+                    { backgroundColor: colors.brandAccent },
+                  ]}
+                />
+              ) : null}
+            </Pressable>
+
+            <Pressable
+              onPress={() => setMostrarConfirmarSalida(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar sesión"
+              style={[styles.botonHeroCircular, { backgroundColor: colors.overlayLight }]}
+            >
+              <LogOut size={18} strokeWidth={1.75} color={colors.textOnHero} />
+            </Pressable>
+          </View>
         }
       >
         <View style={styles.filaPildoraHero}>
@@ -128,7 +161,11 @@ export function BackofficeDashboardScreen() {
         }
       >
         {cargando ? (
-          <StateView estado="loading" titulo="Cargando métricas de la plataforma..." />
+          <StateView
+            estado="loading"
+            varianteCarga="dashboard"
+            titulo="Cargando métricas de la plataforma..."
+          />
         ) : error ? (
           <StateView
             estado="error"
@@ -519,6 +556,13 @@ export function BackofficeDashboardScreen() {
         onConfirmar={confirmarSalida}
         onCerrar={() => setMostrarConfirmarSalida(false)}
       />
+
+      <Toast
+        visible={toast.visible}
+        mensaje={toast.mensaje}
+        variante={toast.variante}
+        onCerrar={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </View>
   );
 }
@@ -533,12 +577,26 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     gap: SPACING.xl,
   },
+  accionesHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
   botonHeroCircular: {
     width: 40,
     height: 40,
     borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  puntoNotificacion: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: RADIUS.full,
   },
   filaPildoraHero: {
     flexDirection: 'row',

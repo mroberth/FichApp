@@ -1,4 +1,8 @@
 import { httpClient } from '../../../shared/api/httpClient';
+import {
+  obtenerAnioActual,
+  obtenerCategoriasDesfasadas,
+} from '../../deportivo/validators/estructuraValidator';
 
 function asegurarArreglo(valor) {
   return Array.isArray(valor) ? valor : [];
@@ -39,6 +43,7 @@ export const dashboardService = {
     const usuarios = asegurarArreglo(usuariosRaw);
 
     const categoriasActivas = categorias.filter((c) => c?.estado === 'activo').length;
+    const categoriasDesfasadas = obtenerCategoriasDesfasadas(categorias);
     const equiposActivos = equipos.filter((e) => e?.estado === 'activo').length;
     const personalActivo = usuarios.filter((u) => u?.estado === 'activo').length;
     const entrenadoresActivos = usuarios.filter(
@@ -82,6 +87,16 @@ export const dashboardService = {
         titulo: 'Sin entrenadores activos',
         descripcion: 'Registra a tu cuerpo técnico desde Personal para asignarles planteles.',
         ruta: '/(app)/personal',
+      });
+    }
+    if (categoriasDesfasadas.length > 0) {
+      const anioActual = obtenerAnioActual();
+      alertas.push({
+        id: 'categorias-desfasadas',
+        nivel: 'advertencia',
+        titulo: `${categoriasDesfasadas.length} ${categoriasDesfasadas.length === 1 ? 'categoría por actualizar' : 'categorías por actualizar'} (${anioActual})`,
+        descripcion: 'Su año base pertenece a un ciclo anterior. Revisa y elige promover o archivar.',
+        ruta: { pathname: '/(app)/estructura', params: { tab: 'categorias' } },
       });
     }
     if (finanzasResumen && !finanzasResumen.tasa_bcv_vigente) {

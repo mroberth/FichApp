@@ -87,9 +87,9 @@ final readonly class ActualizarRepresentanteDTO
             );
         }
 
-        if ($telefono === '' || !preg_match('/^(0412|0414|0424|0416|0426)[0-9]{7}$/', $telefono)) {
+        if ($telefono === '' || !preg_match('/^(0412|0422|0414|0424|0416|0426)[0-9]{7}$/', $telefono)) {
             throw new ExcepcionApi(
-                'El teléfono debe tener un prefijo móvil válido de Venezuela (0412, 0414, 0424, 0416, 0426) seguido de 7 dígitos numéricos.',
+                'El teléfono debe tener un prefijo móvil válido de Venezuela (0412, 0422, 0414, 0424, 0416, 0426) seguido de 7 dígitos numéricos.',
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );

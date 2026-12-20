@@ -129,6 +129,35 @@ final class BackofficeServiceTest extends TestCase
         }
     }
 
+    public function testCrearAcademiaRechazaTelefonoIgualAlDelAdminInicial(): void
+    {
+        $dto = CrearAcademiaDTO::desdePeticion([
+            'nombre' => 'Academia Duplicada FC',
+            'telefono' => '04221234567',
+            'admin_inicial' => [
+                'nombre' => 'Carlos',
+                'apellido' => 'Mendoza',
+                'tipo_cedula' => 'V',
+                'cedula' => '21456789',
+                'nombre_usuario' => 'duplicada_admin',
+                'clave' => 'Admin2026*',
+                'telefono' => '+584221234567'
+            ]
+        ]);
+
+        $this->academiaRepo->method('existeNombre')->willReturn(false);
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(409);
+
+        try {
+            $this->servicio->crearAcademia($dto, self::SUPERADMIN_ID);
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::CONFLICTO_REGISTRO, $e->obtenerCodigoError());
+            throw $e;
+        }
+    }
+
     public function testSuspenderAcademiaRevocaSesionesDeSusUsuariosYAudita(): void
     {
         $dto = CambiarEstadoAcademiaDTO::desdePeticion([
@@ -249,6 +278,25 @@ final class BackofficeServiceTest extends TestCase
             'nombre' => 'Obelisco FC',
             'zona_horaria' => 'Planeta/Marte'
         ]);
+    }
+
+    public function testNormalizaRifValidosYRechazaInvalidos(): void
+    {
+        $this->assertSame('J-12345678-9', CrearAcademiaDTO::normalizarDocumentoFiscal('j-123456789'));
+        $this->assertSame('V-12345678-9', CrearAcademiaDTO::normalizarDocumentoFiscal('V-12345678-9'));
+        $this->assertSame('V-12345678', CrearAcademiaDTO::normalizarDocumentoFiscal('v-12345678'));
+        $this->assertNull(CrearAcademiaDTO::normalizarDocumentoFiscal(''));
+
+        $invalidos = ['J-1234A567', 'J-1234567890', 'P-12345678', 'J-1234'];
+        foreach ($invalidos as $invalido) {
+            try {
+                CrearAcademiaDTO::normalizarDocumentoFiscal($invalido);
+                $this->fail("Se esperaba ExcepcionApi para RIF inválido: {$invalido}");
+            } catch (ExcepcionApi $e) {
+                $this->assertSame(422, $e->obtenerCodigoHttp());
+                $this->assertSame(ErrorCodes::DATOS_INVALIDOS, $e->obtenerCodigoError());
+            }
+        }
     }
 
     public function testRestablecerClaveRechazaClaveDebil(): void

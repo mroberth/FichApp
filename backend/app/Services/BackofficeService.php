@@ -112,6 +112,18 @@ final class BackofficeService
 
         $idRolAdmin = null;
         if ($dto->adminInicial !== null) {
+            if (
+                $dto->telefono !== null
+                && $dto->adminInicial->telefono !== null
+                && $this->normalizarTelefonoComparacion($dto->telefono) === $this->normalizarTelefonoComparacion($dto->adminInicial->telefono)
+            ) {
+                throw new ExcepcionApi(
+                    'El teléfono del administrador inicial no puede ser igual al teléfono de la academia.',
+                    ErrorCodes::CONFLICTO_REGISTRO,
+                    409
+                );
+            }
+
             if ($this->usuarioRepo->existeNombreUsuarioGlobal($dto->adminInicial->nombreUsuario)) {
                 throw new ExcepcionApi(
                     'El nombre de usuario del administrador inicial ya está en uso en la plataforma.',
@@ -735,5 +747,15 @@ final class BackofficeService
         }
 
         return $academia;
+    }
+
+    private function normalizarTelefonoComparacion(string $telefono): string
+    {
+        $digitos = preg_replace('/\D/', '', $telefono) ?? '';
+        if (strlen($digitos) === 12 && str_starts_with($digitos, '58')) {
+            return '0' . substr($digitos, 2);
+        }
+
+        return $digitos;
     }
 }

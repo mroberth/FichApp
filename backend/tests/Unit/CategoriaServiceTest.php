@@ -229,4 +229,89 @@ final class CategoriaServiceTest extends TestCase
             'modalidad' => 'futbol_campo',
         ]);
     }
+
+    public function testCrearCategoriaDTORechazaIncoherenciaEntreNombreSubYAnioBase(): void
+    {
+        $anioActual = (int)date('Y');
+        $anioBase = $anioActual - 11; // Ej. 2015 en 2026 => Sub-12
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        CrearCategoriaDTO::desdePeticion([
+            'nombre' => 'Sub-15',
+            'modalidad' => 'futbol_campo',
+            'anio_base' => $anioBase,
+        ]);
+    }
+
+    public function testCrearYActualizarCategoriaDTOAceptanNombreSubCoherenteYCategoriasLibres(): void
+    {
+        $anioActual = (int)date('Y');
+        $anioSub12 = $anioActual - 11; // Ej. 2015 en 2026 => Sub-12
+
+        $dto = CrearCategoriaDTO::desdePeticion([
+            'nombre' => 'Sub-12 A',
+            'modalidad' => 'futbol_campo',
+            'anio_base' => $anioSub12,
+        ]);
+        $this->assertSame('Sub-12 A', $dto->nombre);
+        $this->assertSame($anioSub12, $dto->anioBase);
+
+        $libre = ActualizarCategoriaDTO::desdePeticion([
+            'nombre' => 'Libre',
+            'modalidad' => 'futbol_sala',
+            'anio_base' => null,
+        ]);
+        $this->assertSame('Libre', $libre->nombre);
+        $this->assertNull($libre->anioBase);
+    }
+
+    public function testActualizarPermiteEditarModalidadDeCategoriaHistoricaPeroBloqueaCambioIncoherente(): void
+    {
+        $anioActual = (int)date('Y');
+        $anioHistorico = $anioActual - 12; // Correspondería a Sub-13 este año, guardada como Sub-12 el año pasado
+
+        $this->categoriaRepo->method('buscarPorIdYAcademia')
+            ->with('cat-hist', 'tenant-uuid-1')
+            ->willReturn([
+                'id' => 'cat-hist',
+                'nombre' => 'Sub-12',
+                'modalidad' => 'futbol_campo',
+                'anio_base' => $anioHistorico,
+                'total_equipos' => 1
+            ]);
+        $this->categoriaRepo->method('buscarPorNombreModalidadYAcademia')->willReturn(null);
+
+        // 1. Cambiar solo modalidad manteniendo nombre y año histórico => permitido
+        $dtoSoloModalidad = ActualizarCategoriaDTO::desdePeticion([
+            'nombre' => 'Sub-12',
+            'modalidad' => 'futbol_sala',
+            'anio_base' => $anioHistorico,
+        ]);
+
+        $this->pdo->expects($this->once())->method('beginTransaction');
+        $this->pdo->expects($this->once())->method('commit');
+        $this->categoriaRepo->expects($this->once())->method('actualizar')->willReturn([
+            'id' => 'cat-hist',
+            'nombre' => 'Sub-12',
+            'modalidad' => 'futbol_sala',
+            'anio_base' => $anioHistorico,
+        ]);
+
+        $res = $this->servicio->actualizar('cat-hist', $dtoSoloModalidad, 'tenant-uuid-1', 'admin-uuid-1');
+        $this->assertSame('futbol_sala', $res['modalidad']);
+
+        // 2. Cambiar nombre a algo incoherente => HTTP 422
+        $dtoIncoherente = ActualizarCategoriaDTO::desdePeticion([
+            'nombre' => 'Sub-15',
+            'modalidad' => 'futbol_campo',
+            'anio_base' => $anioHistorico,
+        ]);
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        $this->servicio->actualizar('cat-hist', $dtoIncoherente, 'tenant-uuid-1', 'admin-uuid-1');
+    }
 }

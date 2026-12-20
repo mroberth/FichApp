@@ -311,7 +311,8 @@ frontend/
         │   ├── hooks/useDeportivoHub.js       # Lectura aislada por rol (Admin vs Entrenador)
         │   ├── hooks/useEstructuraClub.js     # Queries, filtros locales y mutaciones con auto-invalidación
         │   ├── components/TemporadaFormModal.js # FormModal de temporadas FVF (Apertura/Clausura + DatePicker)
-        │   ├── components/CategoriaFormModal.js # FormModal de categorías (Fútbol campo / sala)
+        │   ├── components/CategoriaFormModal.js # FormModal de categorías (Fútbol campo / sala + coherencia Sub/año base)
+        │   ├── components/TransicionCategoriasModal.js # FormModal guiado de transición anual (promover o archivar + crear)
         │   ├── components/EquipoFormModal.js  # FormModal de equipos con selector de categoría activa
         │   ├── screens/DeportivoHubScreen.js  # HubScreen Admin y vista Planteles Entrenador
         │   └── screens/EstructuraClubScreen.js # ListCrudScreen con sub-tabs Temporadas / Categorías / Equipos

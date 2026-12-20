@@ -23,8 +23,9 @@ final readonly class CrearAcademiaDTO
     public static function desdePeticion(array $payload): self
     {
         $nombre = trim((string)($payload['nombre'] ?? ''));
-        $docRaw = trim((string)($payload['documento_fiscal'] ?? ''));
-        $documentoFiscal = $docRaw !== '' ? strtoupper($docRaw) : null;
+        $documentoFiscal = self::normalizarDocumentoFiscal(
+            isset($payload['documento_fiscal']) ? (string)$payload['documento_fiscal'] : null
+        );
         $telRaw = trim((string)($payload['telefono'] ?? ''));
         $telefono = $telRaw !== '' ? $telRaw : null;
         $correoRaw = trim((string)($payload['correo'] ?? ''));
@@ -40,16 +41,6 @@ final readonly class CrearAcademiaDTO
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
-        }
-
-        if ($documentoFiscal !== null) {
-            if (mb_strlen($documentoFiscal) > 30 || !preg_match('/^[A-Z0-9-]{4,30}$/', $documentoFiscal)) {
-                throw new ExcepcionApi(
-                    'El documento fiscal (RIF/NIT) debe contener entre 4 y 30 caracteres alfanuméricos o guiones.',
-                    ErrorCodes::DATOS_INVALIDOS,
-                    422
-                );
-            }
         }
 
         if ($telefono !== null && mb_strlen($telefono) > 30) {
@@ -112,6 +103,32 @@ final readonly class CrearAcademiaDTO
             zonaHoraria: $zonaHoraria,
             logoUrl: $logoUrl,
             adminInicial: $adminInicial
+        );
+    }
+
+    public static function normalizarDocumentoFiscal(?string $docRaw): ?string
+    {
+        $limpio = strtoupper(trim((string)($docRaw ?? '')));
+        if ($limpio === '') {
+            return null;
+        }
+
+        if (preg_match('/^([JVEG])-([0-9]{8})-([0-9])$/', $limpio, $m)) {
+            return "{$m[1]}-{$m[2]}-{$m[3]}";
+        }
+
+        if (preg_match('/^([JVEG])-?([0-9]{5,9})$/', $limpio, $m)) {
+            $numero = $m[2];
+            if (strlen($numero) === 9) {
+                return "{$m[1]}-" . substr($numero, 0, 8) . '-' . substr($numero, 8, 1);
+            }
+            return "{$m[1]}-{$numero}";
+        }
+
+        throw new ExcepcionApi(
+            'El RIF es inválido. Selecciona un prefijo (J, V, E o G) e ingresa entre 5 y 9 dígitos numéricos.',
+            ErrorCodes::DATOS_INVALIDOS,
+            422
         );
     }
 

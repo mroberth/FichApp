@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  AlertTriangle,
   Calendar,
   CalendarCheck,
   CheckCircle2,
@@ -24,14 +25,18 @@ import { useTheme } from '../../../shared/theme/ThemeContext';
 import { CategoriaFormModal } from '../components/CategoriaFormModal';
 import { EquipoFormModal } from '../components/EquipoFormModal';
 import { TemporadaFormModal } from '../components/TemporadaFormModal';
+import { TransicionCategoriasModal } from '../components/TransicionCategoriasModal';
 import { useEstructuraClub } from '../hooks/useEstructuraClub';
 import { esTemporadaActiva } from '../services/estructuraService';
 import {
+  detectarDesfaseCategoria,
   ETIQUETA_GENERO,
   ETIQUETA_MODALIDAD,
   ETIQUETA_MODALIDAD_CORTA,
   ETIQUETA_PERIODO_SEMESTRE,
   formatearFechaCorta,
+  obtenerAnioActual,
+  obtenerCategoriasDesfasadas,
 } from '../validators/estructuraValidator';
 
 const TABS_VALIDOS = ['temporadas', 'categorias', 'equipos'];
@@ -172,12 +177,20 @@ export function EstructuraClubScreen() {
 
   const [modalCategoriaVisible, setModalCategoriaVisible] = useState(false);
   const [categoriaEditar, setCategoriaEditar] = useState(null);
+  const [modalTransicionVisible, setModalTransicionVisible] = useState(false);
+  const [procesandoTransicion, setProcesandoTransicion] = useState(false);
 
   const [modalEquipoVisible, setModalEquipoVisible] = useState(false);
   const [equipoEditar, setEquipoEditar] = useState(null);
 
   const [confirmacion, setConfirmacion] = useState(null);
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'info' });
+
+  const anioActual = useMemo(() => obtenerAnioActual(), []);
+  const categoriasDesfasadas = useMemo(
+    () => obtenerCategoriasDesfasadas(categorias, anioActual),
+    [categorias, anioActual]
+  );
 
   useEffect(() => {
     const tabParam = String(params?.tab || '');
@@ -257,6 +270,61 @@ export function EstructuraClubScreen() {
       await crearCategoria(payload);
       setModalCategoriaVisible(false);
       mostrarToast('Categoría creada', 'success');
+    }
+  };
+
+  const ejecutarTransicionAnual = async ({ modo, desfasadas }) => {
+    setProcesandoTransicion(true);
+    try {
+      if (modo === 'promover') {
+        const ordenadas = [...desfasadas].sort((a, b) => b.numeroSub - a.numeroSub);
+        for (const item of ordenadas) {
+          await actualizarCategoria({
+            id: item.id,
+            payload: {
+              nombre: item.nombrePromovido,
+              modalidad: item.categoria.modalidad,
+              anio_base: item.anioBase,
+            },
+          });
+        }
+        setModalTransicionVisible(false);
+        mostrarToast(
+          `${desfasadas.length} ${desfasadas.length === 1 ? 'categoría promovida' : 'categorías promovidas'} al ciclo ${anioActual}`,
+          'success'
+        );
+        return;
+      }
+
+      for (const item of desfasadas) {
+        const nombreArchivo = `${item.anioBase} ${item.categoria.nombre}`.slice(0, 50);
+        await actualizarCategoria({
+          id: item.id,
+          payload: {
+            nombre: nombreArchivo,
+            modalidad: item.categoria.modalidad,
+            anio_base: item.anioBase,
+          },
+        });
+        await cambiarEstadoCategoria({
+          id: item.id,
+          estado: 'inactivo',
+        });
+        await crearCategoria({
+          nombre: item.categoria.nombre,
+          modalidad: item.categoria.modalidad,
+          anio_base: item.anioBaseNuevo,
+          estado: 'activo',
+        });
+      }
+
+      setModalTransicionVisible(false);
+      mostrarToast(
+        `Categorías archivadas y creadas para el ciclo ${anioActual}`,
+        'success'
+      );
+    } finally {
+      setProcesandoTransicion(false);
     }
   };
 
@@ -433,6 +501,7 @@ export function EstructuraClubScreen() {
 
   const renderizarTarjetaCategoria = ({ item }) => {
     const estaActiva = item.estado === 'activo';
+    const desfase = detectarDesfaseCategoria(item, anioActual);
     const modalidadTexto = ETIQUETA_MODALIDAD[item.modalidad] || item.modalidad;
     const totalEquipos = Number(item.total_equipos ?? 0);
 
@@ -440,9 +509,15 @@ export function EstructuraClubScreen() {
       <DataCard
         iniciales={inicialesCategoria(item.nombre)}
         titulo={item.nombre}
-        subtitulo={modalidadTexto}
-        badgeEtiqueta={estaActiva ? 'Activa' : 'Inactiva'}
-        badgeVariante={estaActiva ? 'exito' : 'neutro'}
+        subtitulo={
+          desfase
+            ? `${modalidadTexto} · Corresponde a Sub-${desfase.subEsperada} en ${anioActual}`
+            : modalidadTexto
+        }
+        badgeEtiqueta={
+          desfase ? `Ciclo ${desfase.anioOrigen}` : estaActiva ? 'Activa' : 'Inactiva'
+        }
+        badgeVariante={desfase ? 'advertencia' : estaActiva ? 'exito' : 'neutro'}
         onBadgePress={() => solicitarEstadoCategoria(item)}
         datosClave={[
           {
@@ -653,6 +728,36 @@ export function EstructuraClubScreen() {
           data={categoriasFiltradas}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderizarTarjetaCategoria}
+          ListHeaderComponent={
+            categoriasDesfasadas.length > 0 ? (
+              <Pressable
+                onPress={() => setModalTransicionVisible(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.bannerDesfase,
+                  {
+                    backgroundColor: colors.warningBg,
+                    borderColor: colors.warningBorder,
+                    opacity: pressed ? 0.88 : 1,
+                  },
+                ]}
+              >
+                <AlertTriangle size={18} strokeWidth={1.75} color={colors.warning} />
+                <View style={styles.textosDesfase}>
+                  <Text style={[TYPOGRAPHY.label, { color: colors.warning }]}>
+                    {categoriasDesfasadas.length}{' '}
+                    {categoriasDesfasadas.length === 1
+                      ? 'categoría requiere revisión'
+                      : 'categorías requieren revisión'}{' '}
+                    ({anioActual})
+                  </Text>
+                  <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+                    Toca aquí para promover o archivar y crear el nuevo ciclo.
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null
+          }
           contentContainerStyle={[
             styles.listaContenido,
             categoriasFiltradas.length === 0 && styles.listaVacia,
@@ -912,6 +1017,14 @@ export function EstructuraClubScreen() {
         onCerrar={() => setModalCategoriaVisible(false)}
       />
 
+      <TransicionCategoriasModal
+        visible={modalTransicionVisible}
+        desfasadas={categoriasDesfasadas}
+        procesando={procesandoTransicion}
+        onEjecutar={ejecutarTransicionAnual}
+        onCerrar={() => setModalTransicionVisible(false)}
+      />
+
       <EquipoFormModal
         visible={modalEquipoVisible}
         equipoEditar={equipoEditar}
@@ -980,5 +1093,18 @@ const styles = StyleSheet.create({
   },
   separador: {
     height: SPACING.md,
+  },
+  bannerDesfase: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    marginBottom: SPACING.md,
+  },
+  textosDesfase: {
+    flex: 1,
+    gap: 2,
   },
 });

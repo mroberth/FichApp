@@ -18,6 +18,7 @@ export const OPCIONES_TIPO_CEDULA = [
 
 export const OPCIONES_PREFIJO_VE = [
   { valor: "0412", etiqueta: "0412", descripcion: "Digitel" },
+  { valor: "0422", etiqueta: "0422", descripcion: "Digitel" },
   { valor: "0414", etiqueta: "0414", descripcion: "Movistar" },
   { valor: "0424", etiqueta: "0424", descripcion: "Movistar" },
   { valor: "0416", etiqueta: "0416", descripcion: "Movilnet" },

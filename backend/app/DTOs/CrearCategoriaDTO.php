@@ -57,6 +57,8 @@ final readonly class CrearCategoriaDTO
             );
         }
 
+        self::validarCoherenciaSubYAnioBase($nombre, $anioBase);
+
         if (!in_array($estado, ['activo', 'inactivo'], true)) {
             throw new ExcepcionApi(
                 "El estado debe ser 'activo' o 'inactivo'.",
@@ -71,5 +73,30 @@ final readonly class CrearCategoriaDTO
             anioBase: $anioBase,
             estado: $estado
         );
+    }
+
+    public static function validarCoherenciaSubYAnioBase(string $nombre, ?int $anioBase): void
+    {
+        if ($anioBase === null) {
+            return;
+        }
+
+        if (!preg_match('/^sub[\s-]*(\d{1,2})(?:\b|$)/i', trim($nombre), $coincidencia)) {
+            return;
+        }
+
+        $anioActual = (int)date('Y');
+        $numeroSub = (int)$coincidencia[1];
+        $subEsperada = $anioActual - $anioBase + 1;
+
+        if ($numeroSub !== $subEsperada) {
+            $anioEsperado = $anioActual - $numeroSub + 1;
+            $edad = $anioActual - $anioBase;
+            throw new ExcepcionApi(
+                "El año base {$anioBase} corresponde a Sub-{$subEsperada} (atletas que cumplen {$edad} años en {$anioActual}). Para Sub-{$numeroSub} el año base es {$anioEsperado}.",
+                ErrorCodes::DATOS_INVALIDOS,
+                422
+            );
+        }
     }
 }

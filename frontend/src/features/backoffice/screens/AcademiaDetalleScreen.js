@@ -268,7 +268,11 @@ export function AcademiaDetalleScreen() {
       />
 
       {cargando ? (
-        <StateView estado="loading" titulo="Cargando ficha de la academia..." />
+        <StateView
+          estado="loading"
+          varianteCarga="detalle"
+          titulo="Cargando ficha de la academia..."
+        />
       ) : error || !academia ? (
         <StateView
           estado="error"

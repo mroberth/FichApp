@@ -27,6 +27,129 @@ export function obtenerAnioActual() {
   return new Date().getFullYear();
 }
 
+export function calcularEdadEnAnioActual(anioBase, anioReferencia = obtenerAnioActual()) {
+  return anioReferencia - Number(anioBase);
+}
+
+export function calcularSubPorAnioBase(anioBase, anioReferencia = obtenerAnioActual()) {
+  return anioReferencia - Number(anioBase) + 1;
+}
+
+export function calcularAnioBasePorSub(numeroSub, anioReferencia = obtenerAnioActual()) {
+  return anioReferencia - Number(numeroSub) + 1;
+}
+
+export function construirNombreSub(anioBase, anioReferencia = obtenerAnioActual()) {
+  return `Sub-${calcularSubPorAnioBase(anioBase, anioReferencia)}`;
+}
+
+export function extraerNumeroSub(nombre) {
+  const coincidencia = String(nombre || '').trim().match(/^sub[\s-]*(\d{1,2})(?:\b|$)/i);
+  return coincidencia ? Number(coincidencia[1]) : null;
+}
+
+export function esNombreSubPuro(nombre) {
+  return /^sub[\s-]*\d{1,2}$/i.test(String(nombre || '').trim());
+}
+
+export function reemplazarPrefijoSub(nombre, nuevaSub) {
+  const limpio = String(nombre || '').trim();
+  return limpio.replace(/^sub[\s-]*\d{1,2}/i, `Sub-${nuevaSub}`);
+}
+
+export function detectarDesfaseCategoria(categoria, anioReferencia = obtenerAnioActual()) {
+  if (!categoria || categoria.estado !== 'activo') {
+    return null;
+  }
+
+  const anioBase =
+    categoria.anio_base !== null && categoria.anio_base !== undefined && categoria.anio_base !== ''
+      ? Number(categoria.anio_base)
+      : null;
+
+  if (!anioBase || !Number.isFinite(anioBase) || anioBase < 1990 || anioBase > 2050) {
+    return null;
+  }
+
+  const numeroSub = extraerNumeroSub(categoria.nombre);
+  if (numeroSub === null) {
+    return null;
+  }
+
+  const subEsperada = calcularSubPorAnioBase(anioBase, anioReferencia);
+  if (numeroSub === subEsperada) {
+    return null;
+  }
+
+  const anioBaseNuevo = calcularAnioBasePorSub(numeroSub, anioReferencia);
+  const anioOrigen = anioReferencia - (subEsperada - numeroSub);
+
+  return {
+    id: categoria.id,
+    categoria,
+    anioBase,
+    numeroSub,
+    subEsperada,
+    anioBaseNuevo,
+    nombrePromovido: reemplazarPrefijoSub(categoria.nombre, subEsperada),
+    edadActual: calcularEdadEnAnioActual(anioBase, anioReferencia),
+    anioActual: anioReferencia,
+    anioOrigen,
+  };
+}
+
+export function obtenerCategoriasDesfasadas(categorias = [], anioReferencia = obtenerAnioActual()) {
+  if (!Array.isArray(categorias)) {
+    return [];
+  }
+
+  return categorias
+    .map((cat) => detectarDesfaseCategoria(cat, anioReferencia))
+    .filter(Boolean);
+}
+
+export function construirOpcionesAnioBase(anioIncluido = null) {
+  const anioActual = obtenerAnioActual();
+  const opciones = [
+    {
+      valor: '',
+      etiqueta: 'Sin año base (Libre / Abierta)',
+      descripcion: 'Para categorías sin límite de nacimiento (ej. Libre, Primera, Master)',
+      textoBusqueda: 'libre abierta sin anio base primera master',
+    },
+  ];
+
+  // Sub-5 hasta Sub-23
+  for (let sub = 5; sub <= 23; sub += 1) {
+    const anio = calcularAnioBasePorSub(sub, anioActual);
+    const edad = calcularEdadEnAnioActual(anio, anioActual);
+    opciones.push({
+      valor: String(anio),
+      etiqueta: `${anio} · Sub-${sub}`,
+      descripcion: `Cumplen ${edad} años en ${anioActual}`,
+      textoBusqueda: `${anio} sub-${sub} sub ${sub} sub${sub} ${edad} años`,
+    });
+  }
+
+  const incluidoStr =
+    anioIncluido !== null && anioIncluido !== undefined && String(anioIncluido).trim() !== ''
+      ? String(anioIncluido).trim()
+      : '';
+  if (incluidoStr && !opciones.some((op) => op.valor === incluidoStr)) {
+    const anioNum = Number(incluidoStr);
+    const edad = calcularEdadEnAnioActual(anioNum, anioActual);
+    const sub = calcularSubPorAnioBase(anioNum, anioActual);
+    opciones.push({
+      valor: incluidoStr,
+      etiqueta: sub > 0 ? `${incluidoStr} · Sub-${sub}` : incluidoStr,
+      descripcion: edad >= 0 ? `Cumplen ${edad} años en ${anioActual}` : `Año ${incluidoStr}`,
+      textoBusqueda: incluidoStr,
+    });
+  }
+
+  return opciones;
+}
+
 export function obtenerFechaMinimaTemporada() {
   return `${obtenerAnioActual()}-01-01`;
 }
@@ -213,7 +336,10 @@ export function validarFormularioTemporada(valores) {
   return { esValido, errores };
 }
 
-export function validarFormularioCategoria(valores) {
+export function validarFormularioCategoria(
+  valores,
+  { validarCoherencia = true } = {}
+) {
   const nombre = String(valores.nombre || '').trim();
   const modalidad = String(valores.modalidad || '').trim();
   const anioBaseStr = String(valores.anioBase || '').trim();
@@ -240,6 +366,17 @@ export function validarFormularioCategoria(valores) {
     const anioNum = Number(anioBaseStr);
     if (!/^\d{4}$/.test(anioBaseStr) || anioNum < 1990 || anioNum > 2050) {
       errores.anioBase = 'Debe ser un año de 4 dígitos entre 1990 y 2050.';
+    } else if (validarCoherencia && !errores.nombre) {
+      const numeroSub = extraerNumeroSub(nombre);
+      if (numeroSub !== null) {
+        const anioActual = obtenerAnioActual();
+        const subEsperada = calcularSubPorAnioBase(anioNum, anioActual);
+        if (numeroSub !== subEsperada) {
+          const anioEsperado = calcularAnioBasePorSub(numeroSub, anioActual);
+          const edad = calcularEdadEnAnioActual(anioNum, anioActual);
+          errores.nombre = `Incoherencia: el año base ${anioNum} corresponde a Sub-${subEsperada} (${edad} años en ${anioActual}). Para Sub-${numeroSub} el año base es ${anioEsperado}.`;
+        }
+      }
     }
   }
 

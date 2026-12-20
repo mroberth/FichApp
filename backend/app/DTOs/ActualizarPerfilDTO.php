@@ -10,7 +10,7 @@ use App\Core\ExcepcionApi;
 final readonly class ActualizarPerfilDTO
 {
     private const PATRON_NOMBRE = '/^[\p{L}\s\'-]+$/u';
-    private const PATRON_TELEFONO_VE = '/^(0412|0414|0424|0416|0426)\d{7}$/';
+    private const PATRON_TELEFONO_VE = '/^(0412|0422|0414|0424|0416|0426)\d{7}$/';
 
     public function __construct(
         public string $nombre,
@@ -54,7 +54,7 @@ final readonly class ActualizarPerfilDTO
 
         if ($telefono !== null && !preg_match(self::PATRON_TELEFONO_VE, $telefono)) {
             throw new ExcepcionApi(
-                'El teléfono debe tener 11 dígitos con prefijo venezolano válido (0412, 0414, 0424, 0416 o 0426).',
+                'El teléfono debe tener 11 dígitos con prefijo venezolano válido (0412, 0422, 0414, 0424, 0416 o 0426).',
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );

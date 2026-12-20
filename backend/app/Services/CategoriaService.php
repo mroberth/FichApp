@@ -124,6 +124,14 @@ final class CategoriaService
             );
         }
 
+        $anioBaseExistente = $existente['anio_base'] !== null ? (int)$existente['anio_base'] : null;
+        $cambioNombreOAnio = strcasecmp(trim($dto->nombre), trim((string)$existente['nombre'])) !== 0
+            || $dto->anioBase !== $anioBaseExistente;
+
+        if ($cambioNombreOAnio) {
+            CrearCategoriaDTO::validarCoherenciaSubYAnioBase($dto->nombre, $dto->anioBase);
+        }
+
         $pdo = $this->db->obtenerPdo();
         $pdo->beginTransaction();
 

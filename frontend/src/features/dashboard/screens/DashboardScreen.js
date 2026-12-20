@@ -174,7 +174,11 @@ export function DashboardScreen() {
 
     if (cargando) {
       return (
-        <StateView estado="loading" titulo="Cargando resumen del club..." />
+        <StateView
+          estado="loading"
+          varianteCarga="dashboard"
+          titulo="Cargando resumen del club..."
+        />
       );
     }
 
@@ -597,7 +601,13 @@ export function DashboardScreen() {
 
   const renderizarCuerpoEntrenador = () => {
     if (cargando) {
-      return <StateView estado="loading" titulo="Cargando tus equipos..." />;
+      return (
+        <StateView
+          estado="loading"
+          varianteCarga="dashboard"
+          titulo="Cargando tus equipos..."
+        />
+      );
     }
 
     if (error) {

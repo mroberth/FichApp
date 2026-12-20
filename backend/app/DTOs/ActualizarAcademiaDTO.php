@@ -22,8 +22,9 @@ final readonly class ActualizarAcademiaDTO
     public static function desdePeticion(array $payload): self
     {
         $nombre = trim((string)($payload['nombre'] ?? ''));
-        $docRaw = trim((string)($payload['documento_fiscal'] ?? ''));
-        $documentoFiscal = $docRaw !== '' ? strtoupper($docRaw) : null;
+        $documentoFiscal = CrearAcademiaDTO::normalizarDocumentoFiscal(
+            isset($payload['documento_fiscal']) ? (string)$payload['documento_fiscal'] : null
+        );
         $telRaw = trim((string)($payload['telefono'] ?? ''));
         $telefono = $telRaw !== '' ? $telRaw : null;
         $correoRaw = trim((string)($payload['correo'] ?? ''));
@@ -39,16 +40,6 @@ final readonly class ActualizarAcademiaDTO
                 ErrorCodes::DATOS_INVALIDOS,
                 422
             );
-        }
-
-        if ($documentoFiscal !== null) {
-            if (mb_strlen($documentoFiscal) > 30 || !preg_match('/^[A-Z0-9-]{4,30}$/', $documentoFiscal)) {
-                throw new ExcepcionApi(
-                    'El documento fiscal (RIF/NIT) debe contener entre 4 y 30 caracteres alfanuméricos o guiones.',
-                    ErrorCodes::DATOS_INVALIDOS,
-                    422
-                );
-            }
         }
 
         if ($telefono !== null && mb_strlen($telefono) > 30) {

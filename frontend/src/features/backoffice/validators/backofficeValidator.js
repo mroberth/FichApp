@@ -1,4 +1,5 @@
 import {
+  componerTelefonoVe,
   validarAbonadoVeOpcional,
   validarCedula,
   validarClave,
@@ -8,8 +9,17 @@ import {
 } from '../../usuarios/validators/usuarioValidator';
 
 export const MAX_NOMBRE_ACADEMIA = 150;
-export const MAX_DOC_FISCAL = 30;
+export const MIN_RIF_DIGITOS = 5;
+export const MAX_RIF_DIGITOS = 9;
 export const MAX_MOTIVO = 250;
+export const REGLA_RIF = `Solo números. Entre ${MIN_RIF_DIGITOS} y ${MAX_RIF_DIGITOS} dígitos.`;
+
+export const OPCIONES_TIPO_RIF = [
+  { valor: 'J', etiqueta: 'J', descripcion: 'Jurídico' },
+  { valor: 'V', etiqueta: 'V', descripcion: 'Venezolano (Natural)' },
+  { valor: 'E', etiqueta: 'E', descripcion: 'Extranjero' },
+  { valor: 'G', etiqueta: 'G', descripcion: 'Gubernamental' },
+];
 
 export const OPCIONES_ZONA_HORARIA = [
   { valor: 'America/Caracas', etiqueta: 'America/Caracas (VET)', descripcion: 'Venezuela (UTC-4)' },
@@ -70,11 +80,44 @@ export function sanitizarNombreAcademia(valor) {
     .slice(0, MAX_NOMBRE_ACADEMIA);
 }
 
-export function sanitizarDocumentoFiscal(valor) {
+export function sanitizarNumeroRif(valor) {
   return String(valor || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '')
-    .slice(0, MAX_DOC_FISCAL);
+    .replace(/[^0-9]/g, '')
+    .slice(0, MAX_RIF_DIGITOS);
+}
+
+export function descomponerRif(documentoFiscalRaw) {
+  const limpio = String(documentoFiscalRaw || '').trim().toUpperCase();
+  if (!limpio) {
+    return { tipo: 'J', numero: '' };
+  }
+
+  const coincidencia = limpio.match(/^([JVEG])[- ]?(.*)$/);
+  if (coincidencia) {
+    return {
+      tipo: coincidencia[1],
+      numero: sanitizarNumeroRif(coincidencia[2]),
+    };
+  }
+
+  return {
+    tipo: 'J',
+    numero: sanitizarNumeroRif(limpio),
+  };
+}
+
+export function componerRif(tipo = 'J', numero = '') {
+  const limpio = sanitizarNumeroRif(numero);
+  if (!limpio) {
+    return null;
+  }
+  const prefijo = ['J', 'V', 'E', 'G'].includes(String(tipo).toUpperCase())
+    ? String(tipo).toUpperCase()
+    : 'J';
+  if (limpio.length === MAX_RIF_DIGITOS) {
+    return `${prefijo}-${limpio.slice(0, 8)}-${limpio.slice(8)}`;
+  }
+  return `${prefijo}-${limpio}`;
 }
 
 export function validarNombreAcademia(valor) {
@@ -91,13 +134,16 @@ export function validarNombreAcademia(valor) {
   return '';
 }
 
-export function validarDocumentoFiscalOpcional(valor) {
-  const limpio = String(valor || '').trim().toUpperCase();
+export function validarNumeroRifOpcional(valor) {
+  const limpio = String(valor || '').trim();
   if (!limpio) {
     return '';
   }
-  if (!/^[A-Z0-9-]{4,30}$/.test(limpio)) {
-    return 'Usa entre 4 y 30 caracteres (letras, números o guiones, ej. J-12345678-9).';
+  if (!/^[0-9]+$/.test(limpio)) {
+    return 'El RIF solo admite dígitos numéricos.';
+  }
+  if (limpio.length < MIN_RIF_DIGITOS || limpio.length > MAX_RIF_DIGITOS) {
+    return `Debe tener entre ${MIN_RIF_DIGITOS} y ${MAX_RIF_DIGITOS} dígitos numéricos.`;
   }
   return '';
 }
@@ -116,7 +162,7 @@ export function validarLogoUrlOpcional(valor) {
 export function validarFormularioAcademia(valores, { modoEdicion = false } = {}) {
   const errores = {
     nombre: validarNombreAcademia(valores.nombre),
-    documentoFiscal: validarDocumentoFiscalOpcional(valores.documentoFiscal),
+    rifNumero: validarNumeroRifOpcional(valores.rifNumero),
     correo: validarCorreoOpcional(valores.correo),
     telefonoAbonado: validarAbonadoVeOpcional(valores.telefonoAbonado),
     logoUrl: validarLogoUrlOpcional(valores.logoUrl),
@@ -131,6 +177,18 @@ export function validarFormularioAcademia(valores, { modoEdicion = false } = {})
     errores.adminClave = validarClave(valores.adminClave);
     errores.adminCorreo = validarCorreoOpcional(valores.adminCorreo);
     errores.adminTelefonoAbonado = validarAbonadoVeOpcional(valores.adminTelefonoAbonado);
+
+    const telefonoAcademia =
+      !errores.telefonoAbonado &&
+      componerTelefonoVe(valores.telefonoPrefijo, valores.telefonoAbonado);
+    const telefonoAdmin =
+      !errores.adminTelefonoAbonado &&
+      componerTelefonoVe(valores.adminTelefonoPrefijo, valores.adminTelefonoAbonado);
+
+    if (telefonoAcademia && telefonoAdmin && telefonoAcademia === telefonoAdmin) {
+      errores.adminTelefonoAbonado =
+        'El teléfono del administrador no puede ser igual al de la academia.';
+    }
   }
 
   const esValido = Object.values(errores).every((msg) => !msg);

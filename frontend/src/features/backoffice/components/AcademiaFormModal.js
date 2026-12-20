@@ -25,17 +25,22 @@ import {
 } from '../../usuarios/validators/usuarioValidator';
 import { backofficeService } from '../services/backofficeService';
 import {
-  MAX_DOC_FISCAL,
+  componerRif,
+  descomponerRif,
   MAX_NOMBRE_ACADEMIA,
+  MAX_RIF_DIGITOS,
+  OPCIONES_TIPO_RIF,
   OPCIONES_ZONA_HORARIA,
-  sanitizarDocumentoFiscal,
+  REGLA_RIF,
   sanitizarNombreAcademia,
+  sanitizarNumeroRif,
   validarFormularioAcademia,
 } from '../validators/backofficeValidator';
 
 const VALORES_INICIALES = {
   nombre: '',
-  documentoFiscal: '',
+  rifTipo: 'J',
+  rifNumero: '',
   correo: '',
   telefonoPrefijo: '0412',
   telefonoAbonado: '',
@@ -89,10 +94,12 @@ export function AcademiaFormModal({
 
     if (academia?.id) {
       const tel = descomponerTelefonoVe(academia.telefono);
+      const rif = descomponerRif(academia.documento_fiscal);
       setValores({
         ...VALORES_INICIALES,
         nombre: academia.nombre || '',
-        documentoFiscal: academia.documento_fiscal || '',
+        rifTipo: rif.tipo,
+        rifNumero: rif.numero,
         correo: academia.correo || '',
         telefonoPrefijo: tel.prefijo,
         telefonoAbonado: tel.abonado,
@@ -119,8 +126,9 @@ export function AcademiaFormModal({
     if (!validacion.errores.nombre && valores.nombre.trim()) {
       params.nombre = valores.nombre.trim();
     }
-    if (!validacion.errores.documentoFiscal && valores.documentoFiscal.trim()) {
-      params.documentoFiscal = valores.documentoFiscal.trim();
+    const rifCompuesto = componerRif(valores.rifTipo, valores.rifNumero);
+    if (!validacion.errores.rifNumero && rifCompuesto) {
+      params.documentoFiscal = rifCompuesto;
     }
     if (
       !modoEdicion &&
@@ -184,11 +192,12 @@ export function AcademiaFormModal({
     modoEdicion,
     academia?.id,
     valores.nombre,
-    valores.documentoFiscal,
+    valores.rifTipo,
+    valores.rifNumero,
     valores.incluirAdminInicial,
     valores.adminNombreUsuario,
     validacion.errores.nombre,
-    validacion.errores.documentoFiscal,
+    validacion.errores.rifNumero,
     validacion.errores.adminNombreUsuario,
   ]);
 
@@ -205,9 +214,19 @@ export function AcademiaFormModal({
     return tocados[campo] ? validacion.errores[campo] : '';
   };
 
+  const telefonoDuplicado =
+    !modoEdicion &&
+    valores.incluirAdminInicial &&
+    !validacion.errores.telefonoAbonado &&
+    Boolean(valores.telefonoAbonado) &&
+    Boolean(valores.adminTelefonoAbonado) &&
+    componerTelefonoVe(valores.telefonoPrefijo, valores.telefonoAbonado) ===
+      componerTelefonoVe(valores.adminTelefonoPrefijo, valores.adminTelefonoAbonado);
+
   const tieneConflictos = Boolean(
     disponibilidad.nombre ||
       disponibilidad.documentoFiscal ||
+      telefonoDuplicado ||
       (!modoEdicion && valores.incluirAdminInicial && disponibilidad.adminNombreUsuario)
   );
   const puedeGuardar = validacion.esValido && !tieneConflictos && !disponibilidad.verificando;
@@ -220,7 +239,7 @@ export function AcademiaFormModal({
 
     const payload = {
       nombre: valores.nombre.trim(),
-      documento_fiscal: valores.documentoFiscal.trim() || null,
+      documento_fiscal: componerRif(valores.rifTipo, valores.rifNumero),
       correo: valores.correo.trim().toLowerCase() || null,
       telefono: componerTelefonoVe(valores.telefonoPrefijo, valores.telefonoAbonado),
       zona_horaria: valores.zonaHoraria,
@@ -277,17 +296,30 @@ export function AcademiaFormModal({
         mostrarContador
       />
 
-      <Input
-        etiqueta="Documento fiscal / RIF (opcional)"
-        valor={valores.documentoFiscal}
-        onChangeText={(txt) => actualizar('documentoFiscal', sanitizarDocumentoFiscal(txt))}
-        placeholder="J-12345678-9"
-        regla="Letras, números o guiones. Máximo 30 caracteres."
-        error={errorCampo('documentoFiscal', disponibilidad.documentoFiscal)}
-        autoCapitalize="characters"
-        maxLength={MAX_DOC_FISCAL}
-        mostrarContador
-      />
+      <View style={styles.filaDoble}>
+        <View style={styles.columnaTipo}>
+          <Select
+            etiqueta="Tipo"
+            valor={valores.rifTipo}
+            opciones={OPCIONES_TIPO_RIF}
+            onSeleccionar={(v) => actualizar('rifTipo', v)}
+            tituloModal="Tipo de RIF"
+          />
+        </View>
+        <View style={styles.columnaLarga}>
+          <Input
+            etiqueta="RIF (opcional)"
+            valor={valores.rifNumero}
+            onChangeText={(txt) => actualizar('rifNumero', sanitizarNumeroRif(txt))}
+            placeholder="123456789"
+            regla={REGLA_RIF}
+            error={errorCampo('rifNumero', disponibilidad.documentoFiscal)}
+            keyboardType="numeric"
+            maxLength={MAX_RIF_DIGITOS}
+            mostrarContador
+          />
+        </View>
+      </View>
 
       <Input
         etiqueta="Correo institucional (opcional)"
@@ -476,7 +508,10 @@ export function AcademiaFormModal({
                     }
                     placeholder="7654321"
                     regla="7 dígitos de abonado."
-                    error={errorCampo('adminTelefonoAbonado')}
+                    error={errorCampo(
+                      'adminTelefonoAbonado',
+                      telefonoDuplicado ? validacion.errores.adminTelefonoAbonado : ''
+                    )}
                     keyboardType="numeric"
                     maxLength={DIGITOS_ABONADO_VE}
                     mostrarContador

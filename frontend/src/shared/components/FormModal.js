@@ -67,7 +67,7 @@ export function FormModal({
     <Modal
       visible={Boolean(visible)}
       transparent
-      animationType="slide"
+      animationType="fade"
       statusBarTranslucent
       onRequestClose={guardando ? undefined : onCerrar}
     >

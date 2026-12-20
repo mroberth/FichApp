@@ -140,7 +140,8 @@ class AcademiaRepository
 
     public function existeDocumentoFiscal(string $documentoFiscal, ?string $excluirId = null): bool
     {
-        $sql = "SELECT 1 FROM seguridad.academia WHERE LOWER(documento_fiscal) = LOWER(:documento_fiscal)";
+        $sql = "SELECT 1 FROM seguridad.academia
+                WHERE UPPER(REPLACE(documento_fiscal, '-', '')) = UPPER(REPLACE(:documento_fiscal, '-', ''))";
         $params = ['documento_fiscal' => $documentoFiscal];
 
         if ($excluirId !== null) {
