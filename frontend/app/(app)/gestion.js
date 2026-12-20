@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, ClipboardCheck, FileClock, Users } from 'lucide-react-native';
+import { BarChart3, ChevronRight, ClipboardCheck, FileClock, Users } from 'lucide-react-native';
 import { ScreenHeader } from '../../src/shared/components/ScreenHeader';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../../src/shared/theme/tokens';
 import { useTheme } from '../../src/shared/theme/ThemeContext';
@@ -98,6 +98,30 @@ export default function GestionRoute() {
               </Text>
               <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
                 Historial inmutable de operaciones críticas de la academia
+              </Text>
+            </View>
+            <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+          </Pressable>
+
+          <View style={[styles.divisor, { backgroundColor: colors.borderSubtle }]} />
+
+          <Pressable
+            onPress={() => router.navigate('/(app)/reportes')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.fila,
+              pressed && { backgroundColor: colors.bgSubtle },
+            ]}
+          >
+            <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+              <BarChart3 size={20} strokeWidth={1.75} color={colors.brandInteractive} />
+            </View>
+            <View style={styles.textos}>
+              <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
+                Reportes estadísticos
+              </Text>
+              <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+                Finanzas, asistencia, deportivo y exportación en PDF
               </Text>
             </View>
             <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />

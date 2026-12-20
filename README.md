@@ -118,6 +118,8 @@ Todas las respuestas respetan un contrato JSON estandarizado: `{ "exito": true, 
 | **Asistencia** | `GET/POST /api/v1/asistencias/sesiones` · `PUT /sesiones/{id}/registros` · `POST /sincronizar` | Entrenador asignado / Admin |
 | **Finanzas** | `GET /api/v1/finanzas/resumen` · `/tasas` · `/politicas` · `/excepciones` · `/obligaciones` · `/pagos` · `/saldo-favor` · `/gastos` | `AdminMiddleware` |
 | **Auditoría** | `GET /api/v1/auditoria` · `GET /api/v1/auditoria/filtros` · `GET /api/v1/auditoria/{id}` | `AdminMiddleware` |
+| **Reportes** | `GET /api/v1/reportes/finanzas` · `/asistencia` · `/deportivo` | `AdminMiddleware` |
+| **Backoffice SaaS** | `GET /api/v1/backoffice/resumen` · `/academias` · `/auditoria` | `SuperadminMiddleware` |
 
 ---
 
@@ -148,7 +150,7 @@ fichapp/
 │       └── postman/                        # Colecciones Postman de integración
 └── frontend/                               # App Móvil Expo SDK 58 · Feature-Based (JS puro)
     ├── app/                                # Expo Router: (auth)/login y (app)/ Tabs Hub & Spoke
-    │   └── (app)/                          # index, deportivo, estructura, atletas, representantes, planteles, finanzas, finanzas-config, obligaciones, cobros, egresos, gestion, personal, asistencia-global, asistencia, perfil
+    │   └── (app)/                          # index, deportivo, estructura, atletas, representantes, planteles, finanzas, finanzas-config, obligaciones, cobros, egresos, gestion, personal, asistencia-global, auditoria, reportes, asistencia, academias, academia-detalle, auditoria-global, perfil
     └── src/
         ├── shared/                         # theme (tokens.js), api (httpClient, queryClient), storage, components (incl. DatePicker, TimePicker y Select buscable)
         └── features/
@@ -162,6 +164,8 @@ fichapp/
             ├── asistencia/                 # Asistencia Offline-First (SQLite + NetInfo + sincronización en lote) y vista global Admin
             ├── finanzas/                   # Hub Finanzas, Tasas BCV, Políticas, Becas, Obligaciones, Cobros USD/VES, Saldo a Favor y Egresos
             ├── auditoria/                  # Bitácora inmutable de actividad en lenguaje humano
+            ├── reportes/                   # Reportes estadísticos (Finanzas, Asistencia, Deportivo), gráficos nativos View y PDF
+            ├── backoffice/                 # Backoffice SaaS global para Superadmin (academias, admins y auditoría)
             └── perfil/                     # Mi Perfil DMR Stack (edición de datos propios, cambio de clave y tema Claro/Oscuro)
 ```
 
@@ -268,7 +272,8 @@ Las colecciones por módulo se encuentran en [`backend/tests/postman/`](./backen
 - [x] **Fase 5:** Motor Financiero Bimonetario USD/VES, Tasa BCV (manual/API con bloqueo diario), Políticas, Becas, Obligaciones en lote, Pronto-Pago fraccionado, Libro Mayor de Saldo a Favor, Reversiones y Egresos.
 - [x] **Fase 6.1:** Bitácora de Auditoría (`GET /api/v1/auditoria`, filtros por dominio/entidad y detalle en lenguaje humano).
 - [x] **Fase 6.2:** Mi Perfil editable (`PUT /api/v1/auth/perfil` y `PUT /api/v1/auth/clave` con revocación de otras sesiones).
-- [ ] **Módulo Final (Pendiente):** Backoffice SaaS (`superadmin`, gestión global de academias).
+- [x] **Módulo Final:** Backoffice SaaS (`superadmin`, gestión global de academias, admins y auditoría cross-tenant).
+- [x] **Módulo de Reportes Estadísticos (`Gestión → Reportes`):** Endpoints `GET /api/v1/reportes/{finanzas,asistencia,deportivo}`, 3 servicios con `DecimalMath`, 3 suites PHPUnit y colección Postman `FichApp_Reportes.postman_collection.json`.
 
 ### Frontend Móvil v2 (Expo SDK 58 · Feature-Based + TanStack Query)
 - [x] **Módulo 0:** Base de diseño DMR Stack + paleta Azul Estadio (`tokens.js`) y biblioteca de 18 componentes reutilizables (incl. `DatePicker`, `TimePicker` y `Select` buscable con `FlatList`).
@@ -284,7 +289,8 @@ Las colecciones por módulo se encuentran en [`backend/tests/postman/`](./backen
 - [x] **Fase 5 — Motor Financiero y Cobranzas (Completado):** Hub Finanzas, Configuración (Tasas BCV manual/API, Políticas, Becas), Obligaciones (emisión individual/lote y ajustes), Cobros USD/VES (conversor rápido, imputación familiar, saldo a favor y reversiones) y Egresos operativos.
 - [x] **Fase 6.1 — Bitácora de Auditoría (Completado):** Historial cronológico inmutable en `Gestión → Bitácora de auditoría` en lenguaje humano para administradores.
 - [x] **Fase 6.2 — Mi Perfil y Preferencias (Completado):** Edición de datos propios, cambio de contraseña, selector de tema Claro/Oscuro y firma `FichApp · DMR Stack | Todos los derechos reservados.`.
-- [ ] **Módulo Final:** Backoffice SaaS (`superadmin`).
+- [x] **Módulo Final:** Backoffice SaaS (`superadmin`).
+- [x] **Módulo de Reportes Estadísticos (`Gestión → Reportes` — Completado):** Pestañas `Finanzas`, `Asistencia` y `Deportivo` con filtros combinables, gráficos nativos con `View` (sin librerías externas) y exportación en **PDF** (`expo-print` + `expo-sharing` con fallback automático `Print.printAsync` en Expo Go Android).
 
 ---
 

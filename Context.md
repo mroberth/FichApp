@@ -29,7 +29,7 @@ Resuelve cuatro desafíos críticos:
 - **Entorno:** React Native 0.88 + React 19.3 + Expo SDK 58 + Expo Router.
 - **Arquitectura:** Feature-Based (`app/` + `src/shared/` + `src/features/<modulo>/`) con TanStack Query (`@tanstack/react-query`) para caché/estado de servidor y React Context para Auth y Tema.
 - **Lenguaje:** JavaScript Puro (`.js`), sin TypeScript.
-- **Persistencia Local:** Expo Secure Store (credenciales) y Expo SQLite (asistencia Offline-First en Fase 4).
+- **Persistencia Local y Exportación:** Expo Secure Store (credenciales), Expo SQLite (asistencia Offline-First en Fase 4) y Expo Print / Sharing (exportación de reportes en PDF con fallback nativo).
 
 ---
 
@@ -58,7 +58,7 @@ Toda respuesta HTTP debe apegarse estrictamente a este esquema JSON:
 
 ---
 
-## 4. Árbol de Carpetas Vivo del Backend (Fases 1, 2, 3, 4 y 5: Core, Seguridad, Deportivo, Asistencia y Finanzas)
+## 4. Árbol de Carpetas Vivo del Backend (Fases 1–6, Backoffice SaaS y Reportes Estadísticos)
 
 El backend inicia exclusivamente con la infraestructura base y el módulo de seguridad:
 
@@ -136,6 +136,8 @@ backend/
 │   │   ├── CrearGastoDTO.php                  # Validación de egresos operativos bimonetarios
 │   │   ├── AnularGastoDTO.php                 # Validación de anulación auditable de gastos
 │   │   ├── ConsultarAuditoriaDTO.php          # Validación de filtros de bitácora de auditoría (RF-SEG-05)
+│   │   ├── ConsultarReporteAsistenciaDTO.php  # Validación de filtros del reporte estadístico de asistencia
+│   │   ├── ConsultarReporteDeportivoDTO.php   # Validación de filtros del reporte estadístico deportivo
 │   │   ├── CrearAcademiaDTO.php               # Validación de alta de academia + administrador inicial opcional
 │   │   ├── ActualizarAcademiaDTO.php          # Validación de edición de academia (RIF, zona horaria, contacto)
 │   │   ├── CambiarEstadoAcademiaDTO.php       # Validación de estado de academia (activo/suspendido/inactivo)
@@ -153,6 +155,7 @@ backend/
 │   │   ├── finanzas_config_controller.php     # Funciones despachadoras: tasas BCV (manual/API), políticas y becas
 │   │   ├── finanzas_operacion_controller.php  # Funciones despachadoras: obligaciones, pagos, reversiones, saldo a favor, gastos y resumen KPIs
 │   │   ├── auditoria_controller.php           # Funciones despachadoras: consulta, filtros y detalle de bitácora de auditoría
+│   │   ├── reportes_controller.php            # Funciones despachadoras: reportes estadísticos (finanzas, asistencia, deportivo)
 │   │   └── backoffice_controller.php          # Funciones despachadoras: resumen SaaS, academias, admins y auditoría global
 │   ├── Services/
 │   │   ├── RateLimitService.php               # Algoritmo de bloqueo temporal en seguridad.rate_limit
@@ -170,6 +173,9 @@ backend/
 │   │   ├── CobranzaService.php                # RF-FIN-05 a RF-FIN-09 (Pagos bimonetarios, imputaciones, ledger y reversiones)
 │   │   ├── GastoYResumenService.php           # RF-FIN-10 (Egresos operativos) y resumen financiero ejecutivo KPIs
 │   │   ├── AuditoriaService.php               # RF-SEG-05 (Consulta inmutable, filtros dinámicos y detalle)
+│   │   ├── ReporteFinancieroService.php       # Reporte estadístico financiero (ratios DecimalMath, serie 6 meses y morosidad)
+│   │   ├── ReporteAsistenciaService.php       # Reporte estadístico de asistencia (equipo, entrenador, atleta, tendencia y alertas)
+│   │   ├── ReporteDeportivoService.php        # Reporte estadístico deportivo (categoría, modalidad, planteles y ficha médica)
 │   │   └── BackofficeService.php              # Backoffice SaaS: gestión global de academias, admins, reset clave y auditoría global
 │   ├── Repositories/
 │   │   ├── RateLimitRepository.php            # Operaciones sobre seguridad.rate_limit
@@ -196,6 +202,9 @@ backend/
 │   │   ├── ImputacionPagoRepository.php       # Operaciones sobre negocio.imputacion_pago
 │   │   ├── MovimientoSaldoFavorRepository.php # Operaciones sobre negocio.movimiento_saldo_favor (Libro Mayor)
 │   │   ├── GastoRepository.php                # Operaciones sobre negocio.gasto
+│   │   ├── ReporteFinancieroRepository.php    # Consultas analíticas financieras (evolución, cartera y morosidad)
+│   │   ├── ReporteAsistenciaRepository.php    # Consultas analíticas de asistencia (equipo, entrenador, atleta y tendencia)
+│   │   ├── ReporteDeportivoRepository.php     # Consultas analíticas deportivas (planteles base/refuerzos y ficha médica)
 │   │   └── AcademiaRepository.php             # Operaciones globales sobre seguridad.academia y métricas SaaS
 │   └── routes/
 │       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
@@ -209,10 +218,11 @@ backend/
 │       ├── asistencias.php                    # Endpoints de asistencia y sincronización (/api/v1/asistencias/...)
 │       ├── finanzas.php                       # Endpoints financieros (/api/v1/finanzas/..., exclusivos Admin)
 │       ├── auditoria.php                      # Endpoints de consulta de bitácora (/api/v1/auditoria/..., exclusivos Admin)
+│       ├── reportes.php                       # Endpoints de reportes estadísticos (/api/v1/reportes/..., exclusivos Admin)
 │       └── backoffice.php                     # Endpoints de Backoffice SaaS (/api/v1/backoffice/..., exclusivos Superadmin)
 └── tests/
-    ├── Unit/                                  # Pruebas unitarias PHPUnit
-    └── postman/                               # Colecciones Postman de integración
+    ├── Unit/                                  # Pruebas unitarias PHPUnit (incl. ReporteFinanciero, ReporteAsistencia, ReporteDeportivo)
+    └── postman/                               # Colecciones Postman de integración (incl. FichApp_Reportes.postman_collection.json)
 ```
 
 ---
@@ -252,6 +262,7 @@ frontend/
 │       ├── personal.js                        # Sub-pantalla Personal y Accesos (padre: gestion)
 │       ├── asistencia-global.js               # Sub-pantalla Asistencia Global Admin (padre: gestion)
 │       ├── auditoria.js                       # Sub-pantalla Bitácora de Auditoría (padre: gestion)
+│       ├── reportes.js                        # Sub-pantalla Reportes Estadísticos (padre: gestion)
 │       ├── asistencia.js                      # Pestaña Asistencia Offline-First (Entrenador)
 │       ├── academias.js                       # Pestaña Academias (Backoffice SaaS Superadmin)
 │       ├── academia-detalle.js                # Sub-pantalla Ficha de Academia y Administradores (padre: academias)
@@ -374,6 +385,25 @@ frontend/
         │   ├── hooks/useAuditoria.js              # Queries TanStack Query para bitácora y catálogo de filtros
         │   ├── components/AuditoriaDetalleModal.js # FormModal de solo lectura con detalles humanos en español
         │   └── screens/AuditoriaScreen.js         # ListCrudScreen cronológica inmutable (Gestión → Auditoría)
+        ├── reportes/
+        │   ├── services/reportesService.js        # Cliente REST /api/v1/reportes/{finanzas,asistencia,deportivo}
+        │   ├── hooks/useCatalogosReportes.js      # Catálogos de temporadas, categorías, equipos y entrenadores
+        │   ├── hooks/useReporteFinanzas.js        # Query y presets de fechas del reporte financiero
+        │   ├── hooks/useReporteAsistencia.js      # Query, agrupación y filtros combinables de asistencia
+        │   ├── hooks/useReporteDeportivo.js       # Query y filtros combinables del reporte deportivo
+        │   ├── utils/emitirPdfHtml.js             # Emisión PDF vía expo-print + expo-sharing con fallback nativo
+        │   ├── utils/exportarReporteFinanzasPdf.js # Plantilla PDF financiera (LIGHT_COLORS)
+        │   ├── utils/exportarReporteAsistenciaPdf.js # Plantilla PDF de asistencia (LIGHT_COLORS)
+        │   ├── utils/exportarReporteDeportivoPdf.js # Plantilla PDF deportiva (LIGHT_COLORS)
+        │   ├── components/SelectorTabsReporte.js  # Selector de pestañas Finanzas / Asistencia / Deportivo
+        │   ├── components/BarrasComparativasView.js # Gráfico nativo View (Ingresos vs Egresos 6 meses)
+        │   ├── components/BarrasHorizontalesView.js # Gráfico nativo View de barras horizontales proporcionales
+        │   ├── components/BarraCarteraView.js     # Barra apilada horizontal de composición de cartera
+        │   ├── components/BarraApiladaView.js     # Barra apilada horizontal reutilizable (Asistencia / Deportivo)
+        │   ├── components/BarrasAsistenciaTendenciaView.js # Gráfico nativo View de tendencia semanal/mensual
+        │   ├── components/ReporteAsistenciaTab.js # Pestaña Asistencia (KPIs, tendencia, equipos, entrenadores y alertas)
+        │   ├── components/ReporteDeportivoTab.js  # Pestaña Deportivo (categoría, modalidad, planteles y ficha médica)
+        │   └── screens/ReportesFinanzasScreen.js  # Contenedor de Reportes con ScreenHeader, tabs y exportación PDF dinámica
         ├── perfil/
         │   ├── validators/perfilValidator.js      # Validación de datos personales, prefijos VE y contraseña segura
         │   ├── components/EditarPerfilModal.js    # FormModal de edición de nombre, apellido, correo y teléfono VE
