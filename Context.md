@@ -260,7 +260,7 @@ frontend/
 └── src/
     ├── shared/                                # Infraestructura y bloques UI transversales
     │   ├── theme/
-    │   │   ├── tokens.js                      # Paleta Azul Estadio + DMR Stack, tipografía, radios, sombras
+    │   │   ├── tokens.js                      # Paleta Azul Estadio + DMR Stack (incl. textOnHero), tipografía, radios, sombras
     │   │   └── ThemeContext.js                # Provider y hook useTheme()
     │   ├── api/
     │   │   ├── httpClient.js                  # Cliente fetch con Bearer, contrato JSON y manejo de 401
@@ -276,15 +276,15 @@ frontend/
     │       ├── Toast.js                       # Notificación flotante institucional
     │       ├── Badge.js                       # Etiqueta semántica de estado (>= 11px)
     │       ├── MetricCard.js                  # Tarjeta uniforme de KPI con tabular-nums
-    │       ├── ScreenHeader.js                # Cabecera institucional (hero | compact)
-    │       ├── StateView.js                   # Vista unificada de loading, empty y error
+    │       ├── ScreenHeader.js                # Cabecera institucional (hero | compact, textOnHero para modo oscuro)
+    │       ├── StateView.js                   # Vista unificada de loading (Skeleton animado: lista | dashboard | detalle), empty y error
     │       ├── ConfirmBottomSheet.js          # Hoja inferior de confirmación (cero Alert.alert)
     │       ├── BottomNavBar.js                # Barra inferior flotante adaptada por rol (Hub & Spoke)
     │       ├── Select.js                      # Selector desplegable modal ergonómico (soporta buscable + FlatList)
     │       ├── SearchFilterBar.js             # Banda fija de búsqueda y filtros
     │       ├── DataCard.js                    # Tarjeta estándar de 3 zonas y máx. 2 acciones
     │       ├── FloatingActionButton.js        # Botón flotante único (+) en #26D3B4
-    │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición
+    │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición (animationType="fade")
     │       ├── DatePicker.js                  # Calendario modal reutilizable (días, mes/año, rangos)
     │       ├── TimePicker.js                  # Selector de hora modal reutilizable (atajos 24h/12h + minutos)
     │       └── ToggleCheck.js                 # Casilla booleana reutilizable para formularios
