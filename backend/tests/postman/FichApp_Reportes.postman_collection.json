@@ -1,0 +1,113 @@
+{
+  "info": {
+    "name": "FichApp - Módulo de Reportes Estadísticos",
+    "description": "Endpoints analíticos de Finanzas, Asistencia y Deportivo (Gestión → Reportes). Solo Administración.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8080" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Administrador",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre_usuario\": \"obelisco_admin\",\n  \"clave\": \"Admin2026*\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login exitoso (200)', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "if (json.exito && json.datos && json.datos.token) {",
+              "  pm.collectionVariables.set('token', json.datos.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Reporte Finanzas",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/reportes/finanzas?fecha_desde=2026-12-01&fecha_hasta=2026-12-31&meses=6"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reporte Finanzas 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Tiene indicadores y evolución', () => {",
+              "  pm.expect(json.exito).to.be.true;",
+              "  pm.expect(json.datos).to.have.property('indicadores');",
+              "  pm.expect(json.datos).to.have.property('evolucion_mensual');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Reporte Asistencia (Semanal)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/reportes/asistencia?fecha_desde=2026-12-01&fecha_hasta=2026-12-31&agrupacion=semanal"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reporte Asistencia 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Tiene desgloses y alertas', () => {",
+              "  pm.expect(json.exito).to.be.true;",
+              "  pm.expect(json.datos).to.have.property('por_equipo');",
+              "  pm.expect(json.datos).to.have.property('por_entrenador');",
+              "  pm.expect(json.datos).to.have.property('alertas_ausencias');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Reporte Deportivo",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/reportes/deportivo"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reporte Deportivo 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Tiene ocupación y ficha médica', () => {",
+              "  pm.expect(json.exito).to.be.true;",
+              "  pm.expect(json.datos).to.have.property('ocupacion_planteles');",
+              "  pm.expect(json.datos).to.have.property('cumplimiento_medico');",
+              "  pm.expect(json.datos).to.have.property('alertas_medicas');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ const MAPA_PADRES_RUTA = {
   personal: 'gestion',
   'asistencia-global': 'gestion',
   auditoria: 'gestion',
+  reportes: 'gestion',
   estructura: 'deportivo',
   atletas: 'deportivo',
   representantes: 'deportivo',
@@ -141,6 +142,10 @@ export default function AppTabsLayout() {
         <Tabs.Screen
           name="auditoria"
           options={{ title: 'Auditoría', href: null }}
+        />
+        <Tabs.Screen
+          name="reportes"
+          options={{ title: 'Reportes', href: null }}
         />
         <Tabs.Screen
           name="asistencia"
