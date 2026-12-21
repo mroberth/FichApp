@@ -10,10 +10,14 @@ import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
 import { StateView } from '../../../shared/components/StateView';
 import { Toast } from '../../../shared/components/Toast';
+import { useTourPantalla } from '../../../shared/components/tour/TourContext';
+import { TourHelpButton } from '../../../shared/components/tour/TourHelpButton';
 import { SPACING } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
+import { RestablecerClavePersonalModal } from '../components/RestablecerClavePersonalModal';
 import { UsuarioFormModal } from '../components/UsuarioFormModal';
 import { useUsuarios } from '../hooks/useUsuarios';
+import { GUIA_PERSONAL, TOUR_PERSONAL_ID } from '../tour/personalTour';
 
 const FILTROS_ROL = [
   { valor: 'todos', etiqueta: 'Todos' },
@@ -60,14 +64,26 @@ export function PersonalScreen() {
     crearUsuario,
     actualizarUsuario,
     cambiarEstadoUsuario,
+    restablecerClaveUsuario,
     guardando,
     cambiandoEstado,
+    restableciendoClave,
   } = useUsuarios();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [usuarioEditar, setUsuarioEditar] = useState(null);
+  const [usuarioResetClave, setUsuarioResetClave] = useState(null);
   const [confirmacionEstado, setConfirmacionEstado] = useState(null);
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'info' });
+
+  const { lanzarTourManual } = useTourPantalla({
+    idTour: TOUR_PERSONAL_ID,
+    titulo: GUIA_PERSONAL.titulo,
+    subtitulo: GUIA_PERSONAL.subtitulo,
+    items: GUIA_PERSONAL.items,
+    activo: true,
+    autoIniciar: false,
+  });
 
   const mostrarToast = (mensaje, variante = 'success') => {
     setToast({ visible: true, mensaje, variante });
@@ -103,6 +119,24 @@ export function PersonalScreen() {
 
     const nuevoEstado = item.estado === 'activo' ? 'inactivo' : 'activo';
     setConfirmacionEstado({ item, nuevoEstado });
+  };
+
+  const manejarConfirmarResetClave = async (payload) => {
+    if (!usuarioResetClave) {
+      return;
+    }
+
+    const res = await restablecerClaveUsuario({ id: usuarioResetClave.id, payload });
+    const cerradas = Number(res?.sesiones_revocadas ?? 0);
+    setUsuarioResetClave(null);
+    mostrarToast(
+      cerradas === 0
+        ? 'Contraseña restablecida.'
+        : cerradas === 1
+          ? 'Contraseña restablecida. Se cerró 1 sesión activa.'
+          : `Contraseña restablecida. Se cerraron ${cerradas} sesiones activas.`,
+      'success'
+    );
   };
 
   const confirmarCambioEstado = async () => {
@@ -194,6 +228,13 @@ export function PersonalScreen() {
         titulo="Personal y accesos"
         subtitulo={`${usuariosFiltrados.length} de ${usuarios.length} usuarios registrados`}
         onVolver={() => router.navigate('/(app)/gestion')}
+        accionDerecha={
+          <TourHelpButton
+            variante="compact"
+            onPress={lanzarTourManual}
+            accessibilityLabel="Guía de personal y accesos"
+          />
+        }
       />
 
       <SearchFilterBar
@@ -279,9 +320,22 @@ export function PersonalScreen() {
       <UsuarioFormModal
         visible={modalVisible}
         usuarioEditar={usuarioEditar}
+        esPropio={Boolean(usuarioEditar && usuarioEditar.id === usuarioActual?.id)}
         guardando={guardando}
         onGuardar={manejarGuardar}
+        onSolicitarRestablecerClave={(item) => {
+          setModalVisible(false);
+          setUsuarioResetClave(item);
+        }}
         onCerrar={() => setModalVisible(false)}
+      />
+
+      <RestablecerClavePersonalModal
+        visible={Boolean(usuarioResetClave)}
+        usuario={usuarioResetClave}
+        guardando={restableciendoClave}
+        onConfirmar={manejarConfirmarResetClave}
+        onCerrar={() => setUsuarioResetClave(null)}
       />
 
       <ConfirmBottomSheet

@@ -35,6 +35,8 @@ import {
 } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
 import { useAuth } from '../../auth/context/AuthContext';
+import { NotificacionesModal } from '../../notificaciones/components/NotificacionesModal';
+import { useNotificaciones } from '../../notificaciones/hooks/useNotificaciones';
 import { useBackofficeResumen } from '../hooks/useBackoffice';
 import { BADGE_ESTADO_ACADEMIA } from '../validators/backofficeValidator';
 
@@ -55,7 +57,9 @@ export function BackofficeDashboardScreen() {
   const { usuario, cerrarSesion } = useAuth();
   const { totales, academiasRecientes, cargando, refrescando, error, recargar } =
     useBackofficeResumen();
+  const notificaciones = useNotificaciones();
 
+  const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
   const [mostrarConfirmarSalida, setMostrarConfirmarSalida] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [toast, setToast] = useState({
@@ -76,6 +80,20 @@ export function BackofficeDashboardScreen() {
       setCerrandoSesion(false);
       setMostrarConfirmarSalida(false);
     }
+  };
+
+  const recargarTodo = () => {
+    recargar();
+    notificaciones.recargar();
+  };
+
+  const manejarMarcarTodasLeidas = async () => {
+    await notificaciones.marcarTodasComoLeidas();
+    setToast({
+      visible: true,
+      mensaje: 'Todas las notificaciones marcadas como leídas.',
+      variante: 'exito',
+    });
   };
 
   const alertas = [];
@@ -106,20 +124,17 @@ export function BackofficeDashboardScreen() {
         accionDerecha={
           <View style={styles.accionesHero}>
             <Pressable
-              onPress={() =>
-                setToast({
-                  visible: true,
-                  mensaje:
-                    'El centro de notificaciones estará disponible próximamente.',
-                  variante: 'info',
-                })
-              }
+              onPress={() => setMostrarNotificaciones(true)}
               accessibilityRole="button"
-              accessibilityLabel="Notificaciones"
+              accessibilityLabel={
+                notificaciones.totalNoLeidas > 0
+                  ? `Notificaciones, ${notificaciones.totalNoLeidas} sin leer`
+                  : 'Notificaciones'
+              }
               style={[styles.botonHeroCircular, { backgroundColor: colors.overlayLight }]}
             >
               <Bell size={18} strokeWidth={1.75} color={colors.textOnHero} />
-              {alertas.length > 0 ? (
+              {notificaciones.tieneNoLeidas ? (
                 <View
                   style={[
                     styles.puntoNotificacion,
@@ -155,7 +170,7 @@ export function BackofficeDashboardScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refrescando}
-            onRefresh={recargar}
+            onRefresh={recargarTodo}
             colors={[colors.brandInteractive]}
           />
         }
@@ -544,6 +559,19 @@ export function BackofficeDashboardScreen() {
           </>
         )}
       </ScrollView>
+
+      <NotificacionesModal
+        visible={mostrarNotificaciones}
+        items={notificaciones.items}
+        totalNoLeidas={notificaciones.totalNoLeidas}
+        cargando={notificaciones.cargando}
+        refrescando={notificaciones.refrescando}
+        error={notificaciones.error}
+        onRecargar={notificaciones.recargar}
+        onMarcarLeida={notificaciones.marcarComoLeida}
+        onMarcarTodas={manejarMarcarTodasLeidas}
+        onCerrar={() => setMostrarNotificaciones(false)}
+      />
 
       <ConfirmBottomSheet
         visible={mostrarConfirmarSalida}

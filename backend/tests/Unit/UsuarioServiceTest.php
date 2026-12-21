@@ -9,6 +9,7 @@ use App\Core\ErrorCodes;
 use App\Core\ExcepcionApi;
 use App\DTOs\CambiarEstadoUsuarioDTO;
 use App\DTOs\CrearUsuarioDTO;
+use App\DTOs\RestablecerClaveAdminDTO;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
@@ -232,5 +233,169 @@ final class UsuarioServiceTest extends TestCase
 
         $this->assertTrue($resultado['nombre_usuario_disponible']);
         $this->assertFalse($resultado['cedula_disponible']);
+    }
+
+    public function testRestablecerClaveExitosoRevocaSesionesYAuditaSinClave(): void
+    {
+        $claveTemporal = 'NuevaClave2026*';
+        $dto = RestablecerClaveAdminDTO::desdePeticion([
+            'clave_nueva' => $claveTemporal,
+            'cerrar_sesiones' => true,
+            'motivo' => 'Olvido de acceso reportado por entrenador'
+        ]);
+
+        $this->usuarioRepo->method('buscarPorIdYAcademia')
+            ->with('entrenador-uuid', 'tenant-uuid-1')
+            ->willReturn([
+                'id' => 'entrenador-uuid',
+                'nombre_usuario' => 'carlos.mendoza',
+                'rol_codigo' => 'entrenador',
+                'estado' => 'activo'
+            ]);
+
+        $this->pdo->expects($this->once())->method('beginTransaction');
+        $this->pdo->expects($this->once())->method('commit');
+
+        $this->usuarioRepo->expects($this->once())
+            ->method('actualizarClaveHash')
+            ->with(
+                'entrenador-uuid',
+                $this->callback(fn(string $hash): bool => password_verify($claveTemporal, $hash))
+            )
+            ->willReturn(true);
+
+        $this->sesionRepo->expects($this->once())
+            ->method('revocarTodosDelUsuario')
+            ->with('entrenador-uuid')
+            ->willReturn(2);
+
+        $this->auditoriaRepo->expects($this->once())
+            ->method('registrar')
+            ->with(
+                'tenant-uuid-1',
+                'admin-uuid-1',
+                'RESTABLECER_CLAVE_USUARIO',
+                'usuario',
+                'entrenador-uuid',
+                $this->callback(fn(array $meta): bool =>
+                    $meta['nombre_usuario'] === 'carlos.mendoza'
+                    && $meta['rol'] === 'entrenador'
+                    && $meta['sesiones_revocadas'] === 2
+                    && $meta['motivo'] === 'Olvido de acceso reportado por entrenador'
+                    && !array_key_exists('clave', $meta)
+                    && !array_key_exists('clave_nueva', $meta)
+                    && !array_key_exists('clave_hash', $meta)
+                )
+            );
+
+        $resultado = $this->servicio->restablecerClave(
+            'entrenador-uuid',
+            $dto,
+            'tenant-uuid-1',
+            'admin-uuid-1'
+        );
+
+        $this->assertSame('entrenador-uuid', $resultado['id_usuario']);
+        $this->assertSame('carlos.mendoza', $resultado['nombre_usuario']);
+        $this->assertSame(2, $resultado['sesiones_revocadas']);
+    }
+
+    public function testRestablecerClaveSinCerrarSesionesNoRevoca(): void
+    {
+        $dto = RestablecerClaveAdminDTO::desdePeticion([
+            'clave_nueva' => 'ClaveSegura99#',
+            'cerrar_sesiones' => false
+        ]);
+
+        $this->usuarioRepo->method('buscarPorIdYAcademia')
+            ->with('entrenador-uuid', 'tenant-uuid-1')
+            ->willReturn([
+                'id' => 'entrenador-uuid',
+                'nombre_usuario' => 'carlos.mendoza',
+                'rol_codigo' => 'entrenador',
+                'estado' => 'activo'
+            ]);
+
+        $this->usuarioRepo->expects($this->once())->method('actualizarClaveHash')->willReturn(true);
+        $this->sesionRepo->expects($this->never())->method('revocarTodosDelUsuario');
+        $this->auditoriaRepo->expects($this->once())->method('registrar');
+
+        $resultado = $this->servicio->restablecerClave(
+            'entrenador-uuid',
+            $dto,
+            'tenant-uuid-1',
+            'admin-uuid-1'
+        );
+
+        $this->assertSame(0, $resultado['sesiones_revocadas']);
+    }
+
+    public function testRestablecerClaveLanza404SiUsuarioDeOtraAcademia(): void
+    {
+        $dto = RestablecerClaveAdminDTO::desdePeticion([
+            'clave_nueva' => 'ClaveSegura99#'
+        ]);
+
+        $this->usuarioRepo->method('buscarPorIdYAcademia')
+            ->with('usuario-otro-tenant', 'tenant-uuid-1')
+            ->willReturn(null);
+
+        $this->usuarioRepo->expects($this->never())->method('actualizarClaveHash');
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(404);
+
+        try {
+            $this->servicio->restablecerClave(
+                'usuario-otro-tenant',
+                $dto,
+                'tenant-uuid-1',
+                'admin-uuid-1'
+            );
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::RECURSO_NO_ENCONTRADO, $e->obtenerCodigoError());
+            throw $e;
+        }
+    }
+
+    public function testRestablecerClaveImpideAutoReset(): void
+    {
+        $dto = RestablecerClaveAdminDTO::desdePeticion([
+            'clave_nueva' => 'ClaveSegura99#'
+        ]);
+
+        $this->usuarioRepo->method('buscarPorIdYAcademia')
+            ->with('admin-uuid-1', 'tenant-uuid-1')
+            ->willReturn([
+                'id' => 'admin-uuid-1',
+                'nombre_usuario' => 'admin.obelisco',
+                'rol_codigo' => 'administrador',
+                'estado' => 'activo'
+            ]);
+
+        $this->usuarioRepo->expects($this->never())->method('actualizarClaveHash');
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(403);
+
+        try {
+            $this->servicio->restablecerClave(
+                'admin-uuid-1',
+                $dto,
+                'tenant-uuid-1',
+                'admin-uuid-1'
+            );
+        } catch (ExcepcionApi $e) {
+            $this->assertSame(ErrorCodes::ACCESO_DENEGADO, $e->obtenerCodigoError());
+            throw $e;
+        }
+    }
+
+    public function testRestablecerClaveDtoRechazaClaveDebil(): void
+    {
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        RestablecerClaveAdminDTO::desdePeticion([
+            'clave_nueva' => 'debil 123'
+        ]);
     }
 }

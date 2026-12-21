@@ -1,0 +1,84 @@
+{
+  "info": {
+    "name": "FichApp — Centro de Notificaciones",
+    "description": "Pruebas de los endpoints REST consolidados de notificaciones reales para Administrador, Entrenador y Superadmin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token_admin", "value": "" },
+    { "key": "token_entrenador", "value": "" },
+    { "key": "token_superadmin", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Notificaciones — Administrador / Entrenador",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Contrato exito', () => pm.expect(json.exito).to.eql(true));",
+              "pm.test('Estructura items y resumen', () => {",
+              "  pm.expect(json.datos).to.have.property('items').that.is.an('array');",
+              "  pm.expect(json.datos).to.have.property('resumen');",
+              "  pm.expect(json.datos).to.have.property('total');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+        "url": "{{base_url}}/api/v1/notificaciones"
+      }
+    },
+    {
+      "name": "2. Notificaciones — Entrenador (Aislado)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Cero datos financieros', () => {",
+              "  const dominios = json.datos.items.map(i => i.dominio);",
+              "  pm.expect(dominios).to.not.include('finanzas');",
+              "  pm.expect(dominios).to.not.include('backoffice');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_entrenador}}" }],
+        "url": "{{base_url}}/api/v1/notificaciones"
+      }
+    },
+    {
+      "name": "3. Notificaciones — Superadmin Backoffice",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Rol superadmin', () => pm.expect(json.datos.rol).to.eql('superadmin'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token_superadmin}}" }],
+        "url": "{{base_url}}/api/v1/backoffice/notificaciones"
+      }
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Edit3, Trash2, Users } from 'lucide-react-native';
+import { Edit3, FileText, Trash2, Users } from 'lucide-react-native';
 import { Badge } from '../../../shared/components/Badge';
+import { Button } from '../../../shared/components/Button';
 import { ConfirmBottomSheet } from '../../../shared/components/ConfirmBottomSheet';
 import { FormModal } from '../../../shared/components/FormModal';
 import { Select } from '../../../shared/components/Select';
@@ -41,6 +42,7 @@ export function VinculosFamiliaresModal({
   onVincular,
   onActualizarVinculo,
   onDesvincular,
+  onVerEstadoCuenta,
   onCerrar,
 }) {
   const { colors } = useTheme();
@@ -405,6 +407,17 @@ export function VinculosFamiliaresModal({
                 </View>
               )}
             </View>
+
+            {typeof onVerEstadoCuenta === 'function' && representante?.id ? (
+              <Button
+                titulo="Ver estado de cuenta (PDF)"
+                variante="secundario"
+                onPress={() => onVerEstadoCuenta(representante.id)}
+                iconoIzquierdo={
+                  <FileText size={16} strokeWidth={1.75} color={colors.brandInteractive} />
+                }
+              />
+            ) : null}
 
             <View style={[styles.separadorSeccion, { backgroundColor: colors.borderSubtle }]} />
 

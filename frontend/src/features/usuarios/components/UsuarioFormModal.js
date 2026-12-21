@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Lock, Mail, Phone, User } from 'lucide-react-native';
+import { KeyRound, Lock, Mail, Phone, User } from 'lucide-react-native';
+import { Button } from '../../../shared/components/Button';
 import { FormModal } from '../../../shared/components/FormModal';
 import { Input } from '../../../shared/components/Input';
 import { Select } from '../../../shared/components/Select';
@@ -52,8 +53,10 @@ const DISPONIBILIDAD_INICIAL = {
 export function UsuarioFormModal({
   visible,
   usuarioEditar = null,
+  esPropio = false,
   guardando = false,
   onGuardar,
+  onSolicitarRestablecerClave,
   onCerrar,
 }) {
   const { colors } = useTheme();
@@ -447,6 +450,25 @@ export function UsuarioFormModal({
           />
         </View>
       </View>
+
+      {modoEdicion && !esPropio && typeof onSolicitarRestablecerClave === 'function' ? (
+        <View
+          style={[
+            styles.bloqueSeguridad,
+            { borderTopColor: colors.borderSubtle },
+          ]}
+        >
+          <Button
+            titulo="Restablecer contraseña"
+            variante="secundario"
+            onPress={() => onSolicitarRestablecerClave(usuarioEditar)}
+            deshabilitado={guardando}
+            iconoIzquierdo={
+              <KeyRound size={16} strokeWidth={1.75} color={colors.brandInteractive} />
+            }
+          />
+        </View>
+      ) : null}
     </FormModal>
   );
 }
@@ -465,5 +487,9 @@ const styles = StyleSheet.create({
   },
   columnaFlexible: {
     flex: 1,
+  },
+  bloqueSeguridad: {
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
   },
 });

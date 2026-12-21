@@ -6,6 +6,7 @@ export const MIN_USUARIO = 3;
 export const MAX_USUARIO = 20;
 export const MIN_CLAVE = 8;
 export const MAX_CLAVE = 32;
+export const MAX_MOTIVO_RESET = 250;
 export const MAX_CORREO = 150;
 export const DIGITOS_ABONADO_VE = 7;
 
@@ -164,10 +165,10 @@ export function validarNombreUsuario(valor) {
   return "";
 }
 
-export function validarClave(valor) {
+export function validarClave(valor, mensajeVacio = "Ingresa una contraseña inicial.") {
   const texto = String(valor || "");
   if (!texto) {
-    return "Ingresa una contraseña inicial.";
+    return mensajeVacio;
   }
   if (texto.length < MIN_CLAVE) {
     return `Debe tener al menos ${MIN_CLAVE} caracteres.`;
@@ -240,4 +241,30 @@ export function validarFormularioUsuario(
 
   const esValido = Object.values(errores).every((msg) => !msg);
   return { esValido, errores };
+}
+
+export function validarFormularioRestablecerClavePersonal(valores) {
+  const errorNueva = validarClave(valores.claveNueva, "Ingresa la nueva contraseña.");
+  let errorConfirmar = "";
+  if (!String(valores.confirmarClave || "")) {
+    errorConfirmar = "Confirma la nueva contraseña.";
+  } else if (valores.confirmarClave !== valores.claveNueva) {
+    errorConfirmar = "Las contraseñas no coinciden.";
+  }
+
+  const errorMotivo =
+    String(valores.motivo || "").trim().length > MAX_MOTIVO_RESET
+      ? `No puede superar los ${MAX_MOTIVO_RESET} caracteres.`
+      : "";
+
+  const errores = {
+    claveNueva: errorNueva,
+    confirmarClave: errorConfirmar,
+    motivo: errorMotivo,
+  };
+
+  return {
+    esValido: Object.values(errores).every((msg) => !msg),
+    errores,
+  };
 }

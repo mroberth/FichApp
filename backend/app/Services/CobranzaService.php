@@ -12,6 +12,7 @@ use App\DTOs\AplicarSaldoFavorDTO;
 use App\DTOs\RegistrarPagoDTO;
 use App\DTOs\RevertirConsumoSaldoFavorDTO;
 use App\DTOs\RevertirPagoDTO;
+use App\Repositories\AcademiaRepository;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\ImputacionPagoRepository;
 use App\Repositories\JugadorRepresentanteRepository;
@@ -33,7 +34,8 @@ final class CobranzaService
         private JugadorRepresentanteRepository $vinculoRepo,
         private ObligacionService $obligacionService,
         private AuditoriaRepository $auditoriaRepo,
-        private Database $db
+        private Database $db,
+        private ?AcademiaRepository $academiaRepo = null
     ) {}
 
     // =========================================================================
@@ -91,6 +93,10 @@ final class CobranzaService
 
         $pago['imputaciones'] = $this->imputacionRepo->listarPorPago($idPago, $idAcademia);
         $pago['excedente_saldo_favor'] = $this->saldoFavorRepo->buscarIngresoExcedentePorPago($idPago, $idAcademia);
+        $pago['saldo_favor_disponible_usd'] = DecimalMath::redondear(
+            $this->saldoFavorRepo->calcularSaldoDisponible($pago['id_representante'], $idAcademia),
+            2
+        );
 
         return $pago;
     }
@@ -756,14 +762,18 @@ final class CobranzaService
             offset: 0
         );
 
+        $academia = $this->academiaRepo?->obtenerDatosBasicos($idAcademia);
+
         return [
+            'academia' => $academia,
             'representante' => [
                 'id' => $representante['id'],
                 'nombre' => $representante['nombre'],
                 'apellido' => $representante['apellido'],
                 'tipo_cedula' => $representante['tipo_cedula'],
                 'cedula' => $representante['cedula'],
-                'telefono' => $representante['telefono']
+                'telefono' => $representante['telefono'],
+                'correo' => $representante['correo'] ?? null
             ],
             'tasa_vigente' => $tasaVigente,
             'resumen' => [

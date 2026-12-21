@@ -13,6 +13,7 @@ use App\Core\Respuesta;
 use App\DTOs\ActualizarUsuarioDTO;
 use App\DTOs\CambiarEstadoUsuarioDTO;
 use App\DTOs\CrearUsuarioDTO;
+use App\DTOs\RestablecerClaveAdminDTO;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
@@ -187,4 +188,33 @@ function cambiarEstado(array $peticion, ?UsuarioService $usuarioService = null):
     $usuarioActualizado = $usuarioService->cambiarEstado($id, $dto, $idAcademia, $idUsuarioEjecutor);
 
     Respuesta::exito($usuarioActualizado, 200);
+}
+
+function restablecerClave(array $peticion, ?UsuarioService $usuarioService = null): void
+{
+    $usuarioService ??= resolverUsuarioService();
+    $idAcademia = ContextoTenant::obtener();
+    $idUsuarioEjecutor = Auth::id();
+
+    if ($idAcademia === null || $idUsuarioEjecutor === null) {
+        throw new ExcepcionApi(
+            'Contexto de sesión o academia no válido.',
+            ErrorCodes::TENANT_INVALIDO,
+            403
+        );
+    }
+
+    $id = (string)($peticion['params']['id'] ?? '');
+    if ($id === '') {
+        throw new ExcepcionApi(
+            'Identificador de usuario no suministrado.',
+            ErrorCodes::DATOS_INVALIDOS,
+            422
+        );
+    }
+
+    $dto = RestablecerClaveAdminDTO::desdePeticion($peticion['body'] ?? []);
+    $resultado = $usuarioService->restablecerClave($id, $dto, $idAcademia, $idUsuarioEjecutor);
+
+    Respuesta::exito($resultado, 200);
 }

@@ -22,6 +22,7 @@ use App\Repositories\AuditoriaRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
 use App\Services\BackofficeService;
+use App\Services\NotificacionService;
 
 function resolverBackofficeService(): BackofficeService
 {
@@ -244,4 +245,14 @@ function obtenerDetalleAuditoriaGlobalBackoffice(array $peticion, ?BackofficeSer
     $id = exigirUuidParam((string)($peticion['params']['id'] ?? ''), 'auditoría');
 
     Respuesta::exito($service->obtenerDetalleAuditoriaGlobal($id), 200);
+}
+
+function notificacionesBackoffice(array $peticion, ?NotificacionService $service = null): void
+{
+    if ($service === null) {
+        $pdo = Database::obtenerInstancia()->obtenerPdo();
+        $service = new NotificacionService(academiaRepo: new AcademiaRepository($pdo));
+    }
+
+    Respuesta::exito($service->listarBackoffice(), 200);
 }

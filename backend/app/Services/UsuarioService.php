@@ -10,6 +10,7 @@ use App\Core\ExcepcionApi;
 use App\DTOs\ActualizarUsuarioDTO;
 use App\DTOs\CambiarEstadoUsuarioDTO;
 use App\DTOs\CrearUsuarioDTO;
+use App\DTOs\RestablecerClaveAdminDTO;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\SesionTokenRepository;
 use App\Repositories\UsuarioRepository;
@@ -355,6 +356,72 @@ final class UsuarioService
 
             $actualizado['rol_codigo'] = $existente['rol_codigo'];
             return $actualizado;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function restablecerClave(
+        string $id,
+        RestablecerClaveAdminDTO $dto,
+        string $idAcademia,
+        string $idUsuarioEjecutor
+    ): array {
+        $existente = $this->usuarioRepo->buscarPorIdYAcademia($id, $idAcademia);
+        if (!$existente) {
+            throw new ExcepcionApi(
+                'El usuario solicitado no existe en esta academia.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        if ($id === $idUsuarioEjecutor) {
+            throw new ExcepcionApi(
+                'Para cambiar tu propia contraseña utiliza la opción de Mi Perfil.',
+                ErrorCodes::ACCESO_DENEGADO,
+                403
+            );
+        }
+
+        $nuevoHash = password_hash($dto->claveNueva, PASSWORD_BCRYPT, ['cost' => 12]);
+        $sesionesRevocadas = 0;
+
+        $pdo = $this->db->obtenerPdo();
+        $pdo->beginTransaction();
+
+        try {
+            $this->usuarioRepo->actualizarClaveHash($id, $nuevoHash);
+
+            if ($dto->cerrarSesiones) {
+                $sesionesRevocadas = $this->sesionRepo->revocarTodosDelUsuario($id);
+            }
+
+            $this->auditoriaRepo->registrar(
+                idAcademia: $idAcademia,
+                idUsuario: $idUsuarioEjecutor,
+                accion: 'RESTABLECER_CLAVE_USUARIO',
+                tipoEntidad: 'usuario',
+                idEntidad: $id,
+                metadatos: [
+                    'nombre_usuario' => $existente['nombre_usuario'],
+                    'rol' => $existente['rol_codigo'],
+                    'sesiones_revocadas' => $sesionesRevocadas,
+                    'motivo' => $dto->motivo
+                ]
+            );
+
+            $pdo->commit();
+
+            return [
+                'id_usuario' => $id,
+                'nombre_usuario' => $existente['nombre_usuario'],
+                'sesiones_revocadas' => $sesionesRevocadas,
+                'mensaje' => 'Contraseña restablecida correctamente.'
+            ];
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

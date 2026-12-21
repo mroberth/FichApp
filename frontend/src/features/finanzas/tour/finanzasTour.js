@@ -1,6 +1,9 @@
 import {
   Coins,
   CreditCard,
+  FileText,
+  Receipt,
+  RotateCcw,
   Settings2,
   TrendingUp,
 } from 'lucide-react-native';
@@ -38,6 +41,43 @@ export const GUIA_FINANZAS_HUB = {
       titulo: 'Configuración arancelaria',
       descripcion:
         'Gestiona el historial de tasas, tarifas con pronto-pago opcional y becas o exoneraciones por atleta.',
+    },
+  ],
+};
+
+export const TOUR_COBROS_ID = 'cobros_v1';
+
+export const GUIA_COBROS = {
+  titulo: 'Guía de cobros y recibos',
+  subtitulo: 'Pagos familiares USD/VES, comprobantes PDF y saldo a favor',
+  items: [
+    {
+      id: 'registrar',
+      Icono: CreditCard,
+      titulo: 'Registrar un pago',
+      descripcion:
+        'Presiona (+) para asentar pagos en USD o VES con tasa BCV congelada, conversor rápido y distribución entre hermanos.',
+    },
+    {
+      id: 'recibo',
+      Icono: Receipt,
+      titulo: 'Comprobante de pago PDF',
+      descripcion:
+        'Al confirmar un cobro o tocar "Ver recibo" en cualquier pago, puedes revisar el desglose y compartir el recibo PDF.',
+    },
+    {
+      id: 'estado-cuenta',
+      Icono: FileText,
+      titulo: 'Estado de cuenta familiar',
+      descripcion:
+        'Consulta obligaciones pendientes, vencidas y pagadas, historial de abonos y saldo a favor; luego expórtalo a PDF.',
+    },
+    {
+      id: 'reversion',
+      Icono: RotateCcw,
+      titulo: 'Reversiones auditables',
+      descripcion:
+        'Si necesitas anular un pago confirmado, entra a "Ver recibo" y usa "Revertir pago". El comprobante queda marcado como revertido.',
     },
   ],
 };

@@ -70,6 +70,13 @@ export function useUsuarios() {
     },
   });
 
+  const mutacionRestablecerClave = useMutation({
+    mutationFn: ({ id, payload }) => usuarioService.restablecerClave(id, payload),
+    onSuccess: async () => {
+      await invalidarRelacionados();
+    },
+  });
+
   const usuarios = consulta.data || [];
 
   const usuariosFiltrados = useMemo(() => {
@@ -117,7 +124,9 @@ export function useUsuarios() {
     crearUsuario: mutacionCrear.mutateAsync,
     actualizarUsuario: mutacionActualizar.mutateAsync,
     cambiarEstadoUsuario: mutacionEstado.mutateAsync,
+    restablecerClaveUsuario: mutacionRestablecerClave.mutateAsync,
     guardando: mutacionCrear.isPending || mutacionActualizar.isPending,
     cambiandoEstado: mutacionEstado.isPending,
+    restableciendoClave: mutacionRestablecerClave.isPending,
   };
 }

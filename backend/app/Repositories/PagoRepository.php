@@ -46,8 +46,12 @@ class PagoRepository
                        p.fecha_reversion, p.id_usuario_reversion, p.motivo_reversion, p.creado_en,
                        r.nombre AS representante_nombre, r.apellido AS representante_apellido,
                        r.tipo_cedula AS representante_tipo_cedula, r.cedula AS representante_cedula,
+                       r.telefono AS representante_telefono,
+                       a.nombre AS academia_nombre, a.documento_fiscal AS academia_documento_fiscal,
+                       a.telefono AS academia_telefono, a.correo AS academia_correo,
                        CONCAT(u.nombre, ' ', u.apellido) AS usuario_registro_nombre
                 FROM negocio.pago p
+                INNER JOIN seguridad.academia a ON a.id = p.id_academia
                 INNER JOIN negocio.representante r ON r.id = p.id_representante AND r.id_academia = p.id_academia
                 LEFT JOIN seguridad.usuario u ON u.id = p.id_usuario_registro
                 WHERE p.id = :id

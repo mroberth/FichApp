@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { FileText, Receipt, Wallet } from 'lucide-react-native';
 import { DataCard } from '../../../shared/components/DataCard';
 import { FloatingActionButton } from '../../../shared/components/FloatingActionButton';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -16,13 +17,18 @@ import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
 import { StateView } from '../../../shared/components/StateView';
 import { Toast } from '../../../shared/components/Toast';
+import { useTourPantalla } from '../../../shared/components/tour/TourContext';
+import { TourHelpButton } from '../../../shared/components/tour/TourHelpButton';
 import { RADIUS, SPACING, TYPOGRAPHY } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
 import { representanteService } from '../../representantes/services/representanteService';
+import { EstadoCuentaModal } from '../components/EstadoCuentaModal';
 import { MotivoAnulacionModal } from '../components/MotivoAnulacionModal';
+import { PagoDetalleModal } from '../components/PagoDetalleModal';
 import { RegistrarPagoModal } from '../components/RegistrarPagoModal';
 import { SaldoFavorModal } from '../components/SaldoFavorModal';
 import { useCobranzas } from '../hooks/useFinanzas';
+import { GUIA_COBROS, TOUR_COBROS_ID } from '../tour/finanzasTour';
 import {
   ETIQUETAS_METODO_PAGO,
   formatearFechaCorta,
@@ -59,9 +65,24 @@ export function CobrosScreen() {
   const [monedaFiltro, setMonedaFiltro] = useState('');
 
   const [modalPagoVisible, setModalPagoVisible] = useState(false);
+  const [pagoDetalleState, setPagoDetalleState] = useState({
+    id: null,
+    recienRegistrado: false,
+    idempotente: false,
+  });
+  const [idRepEstadoCuenta, setIdRepEstadoCuenta] = useState(null);
   const [pagoARevertir, setPagoARevertir] = useState(null);
   const [idRepSaldoActivo, setIdRepSaldoActivo] = useState(null);
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'exito' });
+
+  const { lanzarTourManual } = useTourPantalla({
+    idTour: TOUR_COBROS_ID,
+    titulo: GUIA_COBROS.titulo,
+    subtitulo: GUIA_COBROS.subtitulo,
+    items: GUIA_COBROS.items,
+    activo: true,
+    autoIniciar: false,
+  });
 
   useEffect(() => {
     if (params?.tab && TABS.some((t) => t.id === params.tab)) {
@@ -131,6 +152,13 @@ export function CobrosScreen() {
   const manejarRegistrarPago = async (payload) => {
     const res = await registrarPago(payload);
     setModalPagoVisible(false);
+    if (res?.id) {
+      setPagoDetalleState({
+        id: res.id,
+        recienRegistrado: true,
+        idempotente: Boolean(res?.idempotente),
+      });
+    }
     mostrarToast(
       res?.idempotente
         ? 'Este pago ya había sido registrado (idempotencia).'
@@ -159,6 +187,13 @@ export function CobrosScreen() {
         titulo="Cobros y saldo a favor"
         subtitulo="Ingresos reales USD / VES y libro mayor"
         onVolver={() => router.navigate('/(app)/finanzas')}
+        accionDerecha={
+          <TourHelpButton
+            variante="compact"
+            onPress={lanzarTourManual}
+            accessibilityLabel="Guía de cobros y recibos"
+          />
+        }
       >
         <View style={[styles.barraTabs, { backgroundColor: colors.bgSubtle }]}>
           {TABS.map((tab) => {
@@ -258,24 +293,27 @@ export function CobrosScreen() {
                     { id: 'monto', etiqueta: 'Ingreso', valor: montoOriginalTxt },
                     { id: 'metodo', etiqueta: 'Canal', valor: detalleMetodo },
                   ]}
-                  acciones={
-                    esConfirmado
-                      ? [
-                          {
-                            id: 'ledger',
-                            etiqueta: 'Saldo familiar',
-                            variante: 'secundario',
-                            onPress: () => setIdRepSaldoActivo(item.id_representante),
-                          },
-                          {
-                            id: 'revertir',
-                            etiqueta: 'Revertir pago',
-                            variante: 'peligro',
-                            onPress: () => setPagoARevertir(item),
-                          },
-                        ]
-                      : []
-                  }
+                  acciones={[
+                    {
+                      id: 'recibo',
+                      etiqueta: 'Ver recibo',
+                      variante: 'primario',
+                      icono: <Receipt size={15} strokeWidth={1.75} color={colors.brandInteractive} />,
+                      onPress: () =>
+                        setPagoDetalleState({
+                          id: item.id,
+                          recienRegistrado: false,
+                          idempotente: false,
+                        }),
+                    },
+                    {
+                      id: 'estado-cuenta',
+                      etiqueta: 'Estado cuenta',
+                      variante: 'secundario',
+                      icono: <FileText size={15} strokeWidth={1.75} color={colors.textPrimary} />,
+                      onPress: () => setIdRepEstadoCuenta(item.id_representante),
+                    },
+                  ]}
                 />
               );
             }}
@@ -317,9 +355,17 @@ export function CobrosScreen() {
                 acciones={[
                   {
                     id: 'aplicar',
-                    etiqueta: 'Ver ledger y aplicar',
+                    etiqueta: 'Ver ledger',
                     variante: 'primario',
+                    icono: <Wallet size={15} strokeWidth={1.75} color={colors.brandInteractive} />,
                     onPress: () => setIdRepSaldoActivo(item.id_representante),
+                  },
+                  {
+                    id: 'estado-cuenta',
+                    etiqueta: 'Estado cuenta',
+                    variante: 'secundario',
+                    icono: <FileText size={15} strokeWidth={1.75} color={colors.textPrimary} />,
+                    onPress: () => setIdRepEstadoCuenta(item.id_representante),
                   },
                 ]}
               />
@@ -342,6 +388,40 @@ export function CobrosScreen() {
         guardando={registrandoPago}
         onGuardar={manejarRegistrarPago}
         onCerrar={() => setModalPagoVisible(false)}
+      />
+
+      <PagoDetalleModal
+        visible={Boolean(pagoDetalleState.id)}
+        idPago={pagoDetalleState.id}
+        recienRegistrado={pagoDetalleState.recienRegistrado}
+        idempotente={pagoDetalleState.idempotente}
+        onSolicitarReversion={(pago) => {
+          setPagoDetalleState({ id: null, recienRegistrado: false, idempotente: false });
+          setPagoARevertir(pago);
+        }}
+        onVerEstadoCuenta={(idRep) => {
+          setPagoDetalleState({ id: null, recienRegistrado: false, idempotente: false });
+          setIdRepEstadoCuenta(idRep);
+        }}
+        onVerSaldoFavor={(idRep) => {
+          setPagoDetalleState({ id: null, recienRegistrado: false, idempotente: false });
+          setIdRepSaldoActivo(idRep);
+        }}
+        onNotificar={mostrarToast}
+        onCerrar={() =>
+          setPagoDetalleState({ id: null, recienRegistrado: false, idempotente: false })
+        }
+      />
+
+      <EstadoCuentaModal
+        visible={Boolean(idRepEstadoCuenta)}
+        idRepresentante={idRepEstadoCuenta}
+        onVerSaldoFavor={(idRep) => {
+          setIdRepEstadoCuenta(null);
+          setIdRepSaldoActivo(idRep);
+        }}
+        onNotificar={mostrarToast}
+        onCerrar={() => setIdRepEstadoCuenta(null)}
       />
 
       <MotivoAnulacionModal

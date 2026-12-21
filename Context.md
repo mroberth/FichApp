@@ -144,7 +144,7 @@ backend/
 │   │   └── RestablecerClaveAdminDTO.php       # Validación de reset de clave de administrador desde Backoffice
 │   ├── Controllers/
 │   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil, actualizarPerfil, cambiarClave
-│   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
+│   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado, restablecerClave
 │   │   ├── temporada_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, activar
 │   │   ├── categoria_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
 │   │   ├── equipo_controller.php              # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
@@ -156,7 +156,8 @@ backend/
 │   │   ├── finanzas_operacion_controller.php  # Funciones despachadoras: obligaciones, pagos, reversiones, saldo a favor, gastos y resumen KPIs
 │   │   ├── auditoria_controller.php           # Funciones despachadoras: consulta, filtros y detalle de bitácora de auditoría
 │   │   ├── reportes_controller.php            # Funciones despachadoras: reportes estadísticos (finanzas, asistencia, deportivo)
-│   │   └── backoffice_controller.php          # Funciones despachadoras: resumen SaaS, academias, admins y auditoría global
+│   │   ├── notificacion_controller.php        # Función despachadora: centro de notificaciones consolidado por rol
+│   │   └── backoffice_controller.php          # Funciones despachadoras: resumen SaaS, notificaciones, academias, admins y auditoría global
 │   ├── Services/
 │   │   ├── RateLimitService.php               # Algoritmo de bloqueo temporal en seguridad.rate_limit
 │   │   ├── AuthService.php                    # Login, verificación bcrypt y emisión de sesion_token
@@ -176,6 +177,7 @@ backend/
 │   │   ├── ReporteFinancieroService.php       # Reporte estadístico financiero (ratios DecimalMath, serie 6 meses y morosidad)
 │   │   ├── ReporteAsistenciaService.php       # Reporte estadístico de asistencia (equipo, entrenador, atleta, tendencia y alertas)
 │   │   ├── ReporteDeportivoService.php        # Reporte estadístico deportivo (categoría, modalidad, planteles y ficha médica)
+│   │   ├── NotificacionService.php            # Centro de notificaciones reales por rol (Admin, Entrenador aislado, Superadmin)
 │   │   └── BackofficeService.php              # Backoffice SaaS: gestión global de academias, admins, reset clave y auditoría global
 │   ├── Repositories/
 │   │   ├── RateLimitRepository.php            # Operaciones sobre seguridad.rate_limit
@@ -205,6 +207,7 @@ backend/
 │   │   ├── ReporteFinancieroRepository.php    # Consultas analíticas financieras (evolución, cartera y morosidad)
 │   │   ├── ReporteAsistenciaRepository.php    # Consultas analíticas de asistencia (equipo, entrenador, atleta y tendencia)
 │   │   ├── ReporteDeportivoRepository.php     # Consultas analíticas deportivas (planteles base/refuerzos y ficha médica)
+│   │   ├── NotificacionRepository.php         # Consultas ligeras aisladas para entrenador (sesiones recientes y estado médico)
 │   │   └── AcademiaRepository.php             # Operaciones globales sobre seguridad.academia y métricas SaaS
 │   └── routes/
 │       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
@@ -219,10 +222,11 @@ backend/
 │       ├── finanzas.php                       # Endpoints financieros (/api/v1/finanzas/..., exclusivos Admin)
 │       ├── auditoria.php                      # Endpoints de consulta de bitácora (/api/v1/auditoria/..., exclusivos Admin)
 │       ├── reportes.php                       # Endpoints de reportes estadísticos (/api/v1/reportes/..., exclusivos Admin)
-│       └── backoffice.php                     # Endpoints de Backoffice SaaS (/api/v1/backoffice/..., exclusivos Superadmin)
+│       ├── notificaciones.php                 # Endpoint consolidado de notificaciones (/api/v1/notificaciones, por rol)
+│       └── backoffice.php                     # Endpoints de Backoffice SaaS (/api/v1/backoffice/..., incl. /notificaciones, Superadmin)
 └── tests/
-    ├── Unit/                                  # Pruebas unitarias PHPUnit (incl. ReporteFinanciero, ReporteAsistencia, ReporteDeportivo)
-    └── postman/                               # Colecciones Postman de integración (incl. FichApp_Reportes.postman_collection.json)
+    ├── Unit/                                  # Pruebas unitarias PHPUnit (incl. NotificacionServiceTest, Reportes)
+    └── postman/                               # Colecciones Postman de integración (incl. FichApp_Notificaciones.postman_collection.json)
 ```
 
 ---
@@ -318,11 +322,13 @@ frontend/
         │   ├── hooks/useDashboard.js          # Queries en paralelo con TanStack Query + pull-to-refresh
         │   └── screens/DashboardScreen.js     # HubScreen Admin (Tasa BCV, KPIs reales, alertas) y Entrenador
         ├── usuarios/
-        │   ├── services/usuarioService.js     # /api/v1/usuarios y /disponibilidad
-        │   ├── validators/usuarioValidator.js # Sanitización, prefijos VE, cédula y clave compleja
-        │   ├── hooks/useUsuarios.js           # Query, filtros locales, mutaciones e invalidación
-        │   ├── components/UsuarioFormModal.js # Formulario 1 columna con debounce 400ms
-        │   └── screens/PersonalScreen.js      # ListCrudScreen de personal (Admin / Entrenador)
+        │   ├── services/usuarioService.js     # /api/v1/usuarios, /disponibilidad y /{id}/clave
+        │   ├── tour/personalTour.js           # Guía rápida a demanda de Personal y Accesos
+        │   ├── validators/usuarioValidator.js # Sanitización, prefijos VE, cédula, clave compleja y validación de reset
+        │   ├── hooks/useUsuarios.js           # Query, filtros locales, mutaciones (incl. reset clave) e invalidación
+        │   ├── components/UsuarioFormModal.js # Formulario 1 columna con debounce 400ms y acceso a reset de clave
+        │   ├── components/RestablecerClavePersonalModal.js # Modal de reset de clave con revocación de sesiones y motivo auditado
+        │   └── screens/PersonalScreen.js      # ListCrudScreen de personal (Admin / Entrenador) con guía (?)
         ├── deportivo/
         │   ├── services/estructuraService.js  # /api/v1/temporadas, /categorias, /equipos y /mis-equipos
         │   ├── validators/estructuraValidator.js # Sanitización, fechas ISO y reglas de estructura
@@ -370,9 +376,12 @@ frontend/
         │   └── screens/AsistenciaGlobalScreen.js  # Seguimiento consolidado de sesiones para Administrador
         └── finanzas/
             ├── services/finanzasService.js        # Cliente REST /api/v1/finanzas/* (tasas, políticas, becas, obligaciones, pagos, ledger, gastos)
-            ├── tour/finanzasTour.js               # Guía rápida de Hub de Finanzas (a demanda desde ?)
+            ├── tour/finanzasTour.js               # Guías rápidas a demanda de Hub de Finanzas y Cobros / Recibos PDF
+            ├── utils/
+            │   ├── exportarReciboPagoPdf.js       # Plantilla PDF comprobante de pago (LIGHT_COLORS + emitirPdfHtml)
+            │   └── exportarEstadoCuentaPdf.js     # Plantilla PDF estado de cuenta familiar (LIGHT_COLORS + emitirPdfHtml)
             ├── validators/finanzasValidator.js    # Validación decimal/monetaria, formateo USD/VES/BCV y generador de claves de idempotencia
-            ├── hooks/useFinanzas.js               # Queries y mutaciones TanStack Query con auto-invalidación cruzada (+ dashboard)
+            ├── hooks/useFinanzas.js               # Queries y mutaciones TanStack Query (incl. usePagoDetalle) con invalidación cruzada
             ├── components/TasaCambioFormModal.js  # Carga manual de tasa USD/VES
             ├── components/PoliticaFormModal.js    # Creación/edición de política de cobranza y pronto-pago
             ├── components/ExcepcionFormModal.js   # Asignación de beca / exoneración a atleta
@@ -380,13 +389,15 @@ frontend/
             ├── components/GenerarMensualidadesModal.js # Emisión en lote idempotente de mensualidades
             ├── components/ObligacionDetalleModal.js    # Desglose contable (v_estado_obligacion) y ajuste manual
             ├── components/RegistrarPagoModal.js   # Cobro bimonetario USD/VES, conversor rápido USD→Bs., distribución familiar y excedente
+            ├── components/PagoDetalleModal.js     # Vista de comprobante confirmado/revertido y exportación PDF compartible
+            ├── components/EstadoCuentaModal.js    # Resumen familiar (pendientes/vencidas/pagadas, abonos, saldo a favor) y PDF
             ├── components/SaldoFavorModal.js      # Libro mayor familiar y aplicación de crédito a obligaciones
             ├── components/MotivoAnulacionModal.js # Reversión no destructiva / anulación con motivo auditable
             ├── components/GastoFormModal.js       # Registro bimonetario de egresos operativos
             ├── screens/FinanzasHubScreen.js       # HubScreen de Finanzas (Tasa BCV + 4 KPIs + navegación por operación y configuración)
             ├── screens/FinanzasConfigScreen.js    # ListCrudScreen con sub-tabs Tasas BCV / Políticas / Becas
             ├── screens/ObligacionesScreen.js      # ListCrudScreen de obligaciones con emisión en lote
-            ├── screens/CobrosScreen.js            # ListCrudScreen con sub-tabs Pagos recibidos / Saldo a favor
+            ├── screens/CobrosScreen.js            # ListCrudScreen (Pagos / Saldo a favor) con recibos PDF, estado de cuenta y guía (?)
             └── screens/EgresosScreen.js           # ListCrudScreen de egresos operativos y anulaciones
         ├── auditoria/
         │   ├── services/auditoriaService.js       # Cliente REST /api/v1/auditoria (listado, filtros y detalle)
@@ -418,6 +429,12 @@ frontend/
         │   ├── components/EditarPerfilModal.js    # FormModal de edición de nombre, apellido, correo y teléfono VE
         │   ├── components/CambiarClaveModal.js    # FormModal de cambio de contraseña con cierre de otras sesiones
         │   └── screens/PerfilScreen.js            # DetailScreen DMR Stack (identidad, cuenta, seguridad, tema Claro/Oscuro y logout)
+        ├── notificaciones/
+        │   ├── storage/notificacionesStorage.js   # Persistencia local por usuario de IDs leídos (SecureStore / localStorage, máx. 150)
+        │   ├── services/notificacionesService.js  # Cliente REST /api/v1/notificaciones y /api/v1/backoffice/notificaciones
+        │   ├── tour/notificacionesTour.js         # Guía rápida contextual del centro de notificaciones (?)
+        │   ├── hooks/useNotificaciones.js         # TanStack Query (staleTime 60s), AppState, SQLite offline entrenador y lectura local
+        │   └── components/NotificacionesModal.js  # Bottom Sheet reutilizable con severidad, badges, HelpBottomSheet y navegación directa
         └── backoffice/
             ├── services/backofficeService.js      # Cliente REST /api/v1/backoffice/* (resumen, academias, admins, reset clave y auditoría global)
             ├── validators/backofficeValidator.js  # Validación de academias, RIF, zona horaria, admins y restablecimiento de clave

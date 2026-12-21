@@ -13,6 +13,11 @@ Router::grupo('/api/v1/backoffice', [AuthMiddleware::class, SuperadminMiddleware
         \App\Controllers\resumenBackoffice($peticion);
     });
 
+    Router::get('/notificaciones', function (array $peticion) {
+        load_controller('backoffice_controller.php');
+        \App\Controllers\notificacionesBackoffice($peticion);
+    });
+
     // Academias (rutas literales antes de {id})
     Router::get('/academias', function (array $peticion) {
         load_controller('backoffice_controller.php');

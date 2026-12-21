@@ -37,4 +37,9 @@ Router::grupo('/api/v1/usuarios', [AuthMiddleware::class, TenantMiddleware::clas
         load_controller('usuario_controller.php');
         \App\Controllers\cambiarEstado($peticion);
     });
+
+    Router::put('/{id}/clave', function (array $peticion) {
+        load_controller('usuario_controller.php');
+        \App\Controllers\restablecerClave($peticion);
+    });
 });

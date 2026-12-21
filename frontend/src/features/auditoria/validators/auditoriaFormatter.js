@@ -61,6 +61,7 @@ const ETIQUETAS_ACCION = {
   ACTUALIZAR_ADMIN_ACADEMIA: 'Administrador actualizado',
   CAMBIAR_ESTADO_ADMIN_ACADEMIA: 'Estado de administrador cambiado',
   RESTABLECER_CLAVE_ADMIN: 'Contraseña de administrador restablecida',
+  RESTABLECER_CLAVE_USUARIO: 'Contraseña de personal restablecida',
   CREAR_USUARIO: 'Personal registrado',
   ACTUALIZAR_USUARIO: 'Personal actualizado',
   CAMBIAR_ESTADO_USUARIO: 'Estado de personal cambiado',
@@ -165,6 +166,7 @@ const ETIQUETAS_CAMPO = {
   con_admin_inicial: 'Con administrador inicial',
   sesiones_revocadas: 'Sesiones cerradas',
   nombre_usuario: 'Usuario',
+  rol: 'Rol',
   academia: 'Academia',
 };
 

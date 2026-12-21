@@ -50,4 +50,8 @@ export const usuarioService = {
   async cambiarEstado(id, estado) {
     return httpClient.patch(`/api/v1/usuarios/${encodeURIComponent(id)}/estado`, { estado });
   },
+
+  async restablecerClave(id, payload) {
+    return httpClient.put(`/api/v1/usuarios/${encodeURIComponent(id)}/clave`, payload);
+  },
 };

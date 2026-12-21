@@ -17,6 +17,7 @@ use App\DTOs\GenerarMensualidadesLoteDTO;
 use App\DTOs\RegistrarPagoDTO;
 use App\DTOs\RevertirConsumoSaldoFavorDTO;
 use App\DTOs\RevertirPagoDTO;
+use App\Repositories\AcademiaRepository;
 use App\Repositories\AjusteObligacionRepository;
 use App\Repositories\AuditoriaRepository;
 use App\Repositories\ExcepcionCobroRepository;
@@ -72,7 +73,8 @@ function resolverCobranzaService(): CobranzaService
         new JugadorRepresentanteRepository($pdo),
         $obligacionService,
         new AuditoriaRepository($pdo),
-        $db
+        $db,
+        new AcademiaRepository($pdo)
     );
 }
 

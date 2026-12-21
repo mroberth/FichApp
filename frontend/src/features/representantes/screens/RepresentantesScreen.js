@@ -12,6 +12,7 @@ import { StateView } from '../../../shared/components/StateView';
 import { Toast } from '../../../shared/components/Toast';
 import { SPACING } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
+import { EstadoCuentaModal } from '../../finanzas/components/EstadoCuentaModal';
 import { RepresentanteFormModal } from '../components/RepresentanteFormModal';
 import { VinculosFamiliaresModal } from '../components/VinculosFamiliaresModal';
 import { useRepresentantes } from '../hooks/useRepresentantes';
@@ -62,6 +63,7 @@ export function RepresentantesScreen() {
   const [modalFormVisible, setModalFormVisible] = useState(false);
   const [representanteEditar, setRepresentanteEditar] = useState(null);
   const [representanteFamilia, setRepresentanteFamilia] = useState(null);
+  const [idRepEstadoCuenta, setIdRepEstadoCuenta] = useState(null);
   const [confirmacionEstado, setConfirmacionEstado] = useState(null);
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'info' });
 
@@ -318,7 +320,20 @@ export function RepresentantesScreen() {
         onVincular={manejarVincular}
         onActualizarVinculo={manejarActualizarVinculo}
         onDesvincular={manejarDesvincular}
+        onVerEstadoCuenta={(idRep) => {
+          setRepresentanteFamilia(null);
+          setIdRepEstadoCuenta(idRep);
+        }}
         onCerrar={() => setRepresentanteFamilia(null)}
+      />
+
+      <EstadoCuentaModal
+        visible={Boolean(idRepEstadoCuenta)}
+        idRepresentante={idRepEstadoCuenta}
+        onNotificar={(mensaje, variante) =>
+          mostrarToast(mensaje, variante === 'exito' ? 'success' : variante)
+        }
+        onCerrar={() => setIdRepEstadoCuenta(null)}
       />
 
       <ConfirmBottomSheet

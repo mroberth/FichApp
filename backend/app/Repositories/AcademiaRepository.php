@@ -122,6 +122,20 @@ class AcademiaRepository
         return $fila ? $this->formatearFila($fila) : null;
     }
 
+    public function obtenerDatosBasicos(string $id): ?array
+    {
+        $sql = "SELECT id, nombre, documento_fiscal, telefono, correo, zona_horaria
+                FROM seguridad.academia
+                WHERE id = :id
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id' => $id]);
+        $fila = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $fila ?: null;
+    }
+
     public function existeNombre(string $nombre, ?string $excluirId = null): bool
     {
         $sql = "SELECT 1 FROM seguridad.academia WHERE LOWER(nombre) = LOWER(:nombre)";

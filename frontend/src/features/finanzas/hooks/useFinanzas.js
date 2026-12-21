@@ -10,6 +10,7 @@ export const FINANZAS_KEYS = {
   obligaciones: ['finanzas', 'obligaciones'],
   obligacionDetalle: (id) => ['finanzas', 'obligacion', id],
   pagos: ['finanzas', 'pagos'],
+  pagoDetalle: (id) => ['finanzas', 'pago', id],
   saldosFavor: ['finanzas', 'saldo-favor'],
   estadoCuenta: (idRep) => ['finanzas', 'estado-cuenta', idRep],
   gastos: ['finanzas', 'gastos'],
@@ -242,6 +243,15 @@ export function useCobranzas(filtrosPagos = {}) {
     revertirConsumoSaldoFavor: revertirConsumoMutation.mutateAsync,
     revirtiendoConsumo: revertirConsumoMutation.isPending,
   };
+}
+
+export function usePagoDetalle(idPago) {
+  return useQuery({
+    queryKey: FINANZAS_KEYS.pagoDetalle(idPago),
+    queryFn: () => finanzasService.obtenerPagoDetalle(idPago),
+    enabled: Boolean(idPago),
+    staleTime: 20 * 1000,
+  });
 }
 
 export function useEstadoCuentaRepresentante(idRepresentante) {
