@@ -10,6 +10,7 @@ import {
   Mail,
   Moon,
   Phone,
+  RotateCcw,
   Sun,
 } from 'lucide-react-native';
 import { Badge } from '../../../shared/components/Badge';
@@ -24,6 +25,7 @@ import {
   TYPOGRAPHY,
 } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
+import { useTour } from '../../../shared/components/tour/TourContext';
 import { useAuth } from '../../auth/context/AuthContext';
 import { authService } from '../../auth/services/authService';
 import { CambiarClaveModal } from '../components/CambiarClaveModal';
@@ -67,6 +69,7 @@ function FilaInfoCuenta({ icono, etiqueta, valor, tabular = false, mostrarDiviso
 
 export function PerfilScreen() {
   const { colors, modo, cambiarModo } = useTheme();
+  const { reiniciarTours } = useTour();
   const { usuario, actualizarUsuarioLocal, cerrarSesion } = useAuth();
 
   const [modalEditarVisible, setModalEditarVisible] = useState(false);
@@ -116,6 +119,11 @@ export function PerfilScreen() {
     } finally {
       setGuardandoClave(false);
     }
+  };
+
+  const manejarReiniciarTours = async () => {
+    await reiniciarTours();
+    mostrarToast('Recorridos guiados reiniciados. Aparecerán al visitar Inicio y Asistencia.', 'info');
   };
 
   const confirmarSalida = async () => {
@@ -329,6 +337,30 @@ export function PerfilScreen() {
                 </Pressable>
               </View>
             </View>
+
+            <View style={[styles.divisorInfo, { backgroundColor: colors.borderSubtle }]} />
+
+            <Pressable
+              onPress={manejarReiniciarTours}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.filaInteractiva,
+                pressed && { backgroundColor: colors.bgSubtle },
+              ]}
+            >
+              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+                <RotateCcw size={18} strokeWidth={1.75} color={colors.brandInteractive} />
+              </View>
+              <View style={styles.textosInfo}>
+                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
+                  Reiniciar recorridos guiados
+                </Text>
+                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+                  Vuelve a mostrar la ayuda interactiva para nuevos usuarios
+                </Text>
+              </View>
+              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+            </Pressable>
           </View>
         </View>
 

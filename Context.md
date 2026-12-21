@@ -277,7 +277,8 @@ frontend/
     │   │   ├── httpClient.js                  # Cliente fetch con Bearer, contrato JSON y manejo de 401
     │   │   └── queryClient.js                 # Configuración global de TanStack Query
     │   ├── storage/
-    │   │   └── sessionStorage.js              # Persistencia segura con expo-secure-store
+    │   │   ├── sessionStorage.js              # Persistencia segura con expo-secure-store
+    │   │   └── tourStorage.js                 # Persistencia por usuario de guías rápidas ya vistas
     │   ├── utils/
     │   │   └── dateFormatter.js               # Formateador global VE (DD-MM-YYYY · HH:MM) compatible con timestamptz PostgreSQL y Hermes
     │   └── components/
@@ -298,7 +299,12 @@ frontend/
     │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición (animationType="fade")
     │       ├── DatePicker.js                  # Calendario modal reutilizable (días, mes/año, rangos)
     │       ├── TimePicker.js                  # Selector de hora modal reutilizable (atajos 24h/12h + minutos)
-    │       └── ToggleCheck.js                 # Casilla booleana reutilizable para formularios
+    │       ├── ToggleCheck.js                 # Casilla booleana reutilizable para formularios
+    │       ├── HelpBottomSheet.js             # Hoja inferior reutilizable de ayuda contextual por pantalla
+    │       └── tour/
+    │           ├── TourContext.js             # TourProvider, useTour() y useTourPantalla() (useFocusEffect + versionReset)
+    │           ├── TourOverlay.js             # Montaje global de HelpBottomSheet desde TourContext
+    │           └── TourHelpButton.js          # Botón circular discreto (?) variantes hero y compact
     └── features/                              # Módulos de negocio aislados
         ├── auth/
         │   ├── services/authService.js        # /api/v1/auth/login, /logout, /perfil
@@ -308,6 +314,7 @@ frontend/
         │   └── screens/LoginScreen.js         # Pantalla Login con Hero Split Azul Estadio
         ├── dashboard/
         │   ├── services/dashboardService.js   # Lectura por rol (Admin incl. KPIs/alertas financieras vs Entrenador aislado)
+        │   ├── tour/dashboardTour.js          # Guías rápidas de Inicio (Admin y Entrenador)
         │   ├── hooks/useDashboard.js          # Queries en paralelo con TanStack Query + pull-to-refresh
         │   └── screens/DashboardScreen.js     # HubScreen Admin (Tasa BCV, KPIs reales, alertas) y Entrenador
         ├── usuarios/
@@ -351,6 +358,7 @@ frontend/
         │   └── screens/PlantelesScreen.js     # Pantalla unificada de nómina y cuerpo técnico por equipo
         ├── asistencia/
         │   ├── storage/asistenciaDb.js        # SQLite local (caché equipos/planteles + cola de sincronización)
+        │   ├── tour/asistenciaTour.js         # Guía rápida Offline-First de pase de lista
         │   ├── services/asistenciaService.js  # /api/v1/asistencias/sesiones y /sincronizar
         │   ├── hooks/useConectividad.js       # Monitor NetInfo con auto-sincronización al reconectar
         │   ├── hooks/useAsistenciaCancha.js   # Lógica offline-first, precarga de planteles y sync en lote
@@ -362,6 +370,7 @@ frontend/
         │   └── screens/AsistenciaGlobalScreen.js  # Seguimiento consolidado de sesiones para Administrador
         └── finanzas/
             ├── services/finanzasService.js        # Cliente REST /api/v1/finanzas/* (tasas, políticas, becas, obligaciones, pagos, ledger, gastos)
+            ├── tour/finanzasTour.js               # Guía rápida de Hub de Finanzas (a demanda desde ?)
             ├── validators/finanzasValidator.js    # Validación decimal/monetaria, formateo USD/VES/BCV y generador de claves de idempotencia
             ├── hooks/useFinanzas.js               # Queries y mutaciones TanStack Query con auto-invalidación cruzada (+ dashboard)
             ├── components/TasaCambioFormModal.js  # Carga manual de tasa USD/VES

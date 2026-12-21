@@ -18,6 +18,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../src/shared/api/queryClient';
 import { ThemeProvider, useTheme } from '../src/shared/theme/ThemeContext';
+import { TourOverlay } from '../src/shared/components/tour/TourOverlay';
+import { TourProvider } from '../src/shared/components/tour/TourContext';
 import { AuthProvider, useAuth } from '../src/features/auth/context/AuthContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -86,7 +88,10 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <AuthProvider>
-            <NavegadorRaiz fuentesListas={fuentesListas} />
+            <TourProvider>
+              <NavegadorRaiz fuentesListas={fuentesListas} />
+              <TourOverlay />
+            </TourProvider>
           </AuthProvider>
         </ThemeProvider>
       </QueryClientProvider>

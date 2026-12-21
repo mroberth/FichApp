@@ -27,6 +27,8 @@ import { MetricCard } from '../../../shared/components/MetricCard';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { StateView } from '../../../shared/components/StateView';
 import { Toast } from '../../../shared/components/Toast';
+import { useTourPantalla } from '../../../shared/components/tour/TourContext';
+import { TourHelpButton } from '../../../shared/components/tour/TourHelpButton';
 import {
   RADIUS,
   SPACING,
@@ -35,6 +37,7 @@ import {
 } from '../../../shared/theme/tokens';
 import { useTheme } from '../../../shared/theme/ThemeContext';
 import { useConfiguracionFinanciera, useResumenFinanciero } from '../hooks/useFinanzas';
+import { GUIA_FINANZAS_HUB, TOUR_FINANZAS_HUB_ID } from '../tour/finanzasTour';
 import {
   esTasaSincronizadaHoy,
   formatearFechaCorta,
@@ -94,6 +97,15 @@ export function FinanzasHubScreen() {
 
   const [toast, setToast] = useState({ visible: false, mensaje: '', variante: 'exito' });
 
+  const { lanzarTourManual } = useTourPantalla({
+    idTour: TOUR_FINANZAS_HUB_ID,
+    titulo: GUIA_FINANZAS_HUB.titulo,
+    subtitulo: GUIA_FINANZAS_HUB.subtitulo,
+    items: GUIA_FINANZAS_HUB.items,
+    activo: !cargando && !error,
+    autoIniciar: false,
+  });
+
   const mostrarToast = (mensaje, variante = 'exito') => {
     setToast({ visible: true, mensaje, variante });
   };
@@ -142,6 +154,13 @@ export function FinanzasHubScreen() {
         indicadorMarca
         titulo="Finanzas"
         subtitulo="Cobranzas USD / VES, tasa BCV y caja real"
+        accionDerecha={
+          <TourHelpButton
+            variante="compact"
+            onPress={lanzarTourManual}
+            accessibilityLabel="Guía de finanzas"
+          />
+        }
       />
 
       {cargando ? (

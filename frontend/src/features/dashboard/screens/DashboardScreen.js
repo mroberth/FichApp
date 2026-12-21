@@ -32,6 +32,8 @@ import { MetricCard } from "../../../shared/components/MetricCard";
 import { ScreenHeader } from "../../../shared/components/ScreenHeader";
 import { StateView } from "../../../shared/components/StateView";
 import { Toast } from "../../../shared/components/Toast";
+import { useTourPantalla } from "../../../shared/components/tour/TourContext";
+import { TourHelpButton } from "../../../shared/components/tour/TourHelpButton";
 import {
   RADIUS,
   SPACING,
@@ -41,6 +43,12 @@ import {
 import { useTheme } from "../../../shared/theme/ThemeContext";
 import { useAuth } from "../../auth/context/AuthContext";
 import { useDashboard } from "../hooks/useDashboard";
+import {
+  GUIA_DASHBOARD_ADMIN,
+  GUIA_DASHBOARD_ENTRENADOR,
+  TOUR_DASHBOARD_ADMIN_ID,
+  TOUR_DASHBOARD_ENTRENADOR_ID,
+} from "../tour/dashboardTour";
 
 const ETIQUETAS_ROL_TECNICO = {
   principal: "Principal",
@@ -142,6 +150,16 @@ export function DashboardScreen() {
     visible: false,
     mensaje: "",
     variante: "info",
+  });
+
+  const guiaDashboard = esAdmin ? GUIA_DASHBOARD_ADMIN : GUIA_DASHBOARD_ENTRENADOR;
+  const { lanzarTourManual } = useTourPantalla({
+    idTour: esAdmin ? TOUR_DASHBOARD_ADMIN_ID : TOUR_DASHBOARD_ENTRENADOR_ID,
+    titulo: guiaDashboard.titulo,
+    subtitulo: guiaDashboard.subtitulo,
+    items: guiaDashboard.items,
+    activo: !cargando && !error && !esSuperadminGlobal,
+    autoIniciar: true,
   });
 
   const nombreCompleto =
@@ -829,6 +847,13 @@ export function DashboardScreen() {
         titulo={nombreAcademia}
         accionDerecha={
           <View style={styles.accionesHero}>
+            {!esSuperadminGlobal ? (
+              <TourHelpButton
+                variante="hero"
+                onPress={lanzarTourManual}
+                accessibilityLabel="Guía de inicio"
+              />
+            ) : null}
             <Pressable
               onPress={() =>
                 setToast({

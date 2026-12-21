@@ -19,6 +19,8 @@ import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { Select } from '../../../shared/components/Select';
 import { StateView } from '../../../shared/components/StateView';
 import { Toast } from '../../../shared/components/Toast';
+import { useTourPantalla } from '../../../shared/components/tour/TourContext';
+import { TourHelpButton } from '../../../shared/components/tour/TourHelpButton';
 import {
   RADIUS,
   SHADOWS,
@@ -30,6 +32,7 @@ import { useTheme } from '../../../shared/theme/ThemeContext';
 import { FilaAtletaAsistencia } from '../components/FilaAtletaAsistencia';
 import { MetadatosSesionModal } from '../components/MetadatosSesionModal';
 import { useAsistenciaCancha } from '../hooks/useAsistenciaCancha';
+import { GUIA_ASISTENCIA, TOUR_ASISTENCIA_ID } from '../tour/asistenciaTour';
 
 const BADGE_SYNC = {
   sincronizado: { etiqueta: 'Sincronizado', variante: 'exito' },
@@ -76,6 +79,15 @@ export function AsistenciaScreen() {
   const [atletaNota, setAtletaNota] = useState(null);
   const [textoNota, setTextoNota] = useState('');
 
+  const { lanzarTourManual } = useTourPantalla({
+    idTour: TOUR_ASISTENCIA_ID,
+    titulo: GUIA_ASISTENCIA.titulo,
+    subtitulo: GUIA_ASISTENCIA.subtitulo,
+    items: GUIA_ASISTENCIA.items,
+    activo: !cargandoEquipos && equipos.length > 0 && subTab === 'pase',
+    autoIniciar: true,
+  });
+
   const opcionesEquipos = useMemo(
     () =>
       equipos.map((eq) => ({
@@ -115,6 +127,11 @@ export function AsistenciaScreen() {
         subtitulo={enLinea ? 'En línea · Sincronización activa' : 'Modo sin conexión (SQLite local)'}
         accionDerecha={
           <View style={styles.accionesCabecera}>
+            <TourHelpButton
+              variante="compact"
+              onPress={lanzarTourManual}
+              accessibilityLabel="Guía de asistencia"
+            />
             {pendientesCount > 0 ? (
               <Pressable
                 onPress={() => sincronizarPendientes({ silencioso: false })}
