@@ -5,13 +5,22 @@ function asegurarArreglo(valor) {
 }
 
 export const atletaService = {
-  async listar({ limite = 100, offset = 0 } = {}) {
-    const query = new URLSearchParams({
+  async listar({ limite = 100, offset = 0, genero, estado, q } = {}) {
+    const params = new URLSearchParams({
       limite: String(limite),
       offset: String(offset),
-    }).toString();
+    });
+    if (genero) {
+      params.append('genero', genero);
+    }
+    if (estado) {
+      params.append('estado', estado);
+    }
+    if (q) {
+      params.append('q', q);
+    }
 
-    const respuesta = await httpClient.get(`/api/v1/jugadores?${query}`);
+    const respuesta = await httpClient.get(`/api/v1/jugadores?${params.toString()}`);
     const jugadores = asegurarArreglo(respuesta?.jugadores);
 
     return {

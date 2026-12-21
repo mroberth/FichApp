@@ -186,4 +186,140 @@ final class PerfilServiceTest extends TestCase
 
         $this->authService->cambiarClavePropia(self::USUARIO_ID, $dto, 'token-actual');
     }
+
+    public function testListarSesionesActivasMarcaActualYOcultaTokenHash(): void
+    {
+        $tokenPlano = 'token-actual-dispositivo';
+        $hashEsperado = hash('sha256', $tokenPlano);
+
+        $this->sesionRepo->expects($this->once())
+            ->method('listarActivasPorUsuario')
+            ->with(self::USUARIO_ID, $hashEsperado)
+            ->willReturn([
+                [
+                    'id' => '33333333-3333-3333-3333-333333333333',
+                    'id_usuario' => self::USUARIO_ID,
+                    'ip_origen' => '190.120.1.10',
+                    'user_agent' => 'okhttp/4.12.0',
+                    'ultimo_uso_en' => '2026-12-21 17:00:00-04',
+                    'expira_en' => '2027-01-20 17:00:00-04',
+                    'creado_en' => '2026-12-21 10:00:00-04',
+                    'es_actual' => true,
+                    'token_hash' => 'no-debe-salir',
+                ],
+                [
+                    'id' => '44444444-4444-4444-4444-444444444444',
+                    'id_usuario' => self::USUARIO_ID,
+                    'ip_origen' => '190.120.1.25',
+                    'user_agent' => 'Mozilla/5.0 Chrome/120.0',
+                    'ultimo_uso_en' => '2026-12-20 12:00:00-04',
+                    'expira_en' => '2027-01-19 12:00:00-04',
+                    'creado_en' => '2026-12-20 12:00:00-04',
+                    'es_actual' => false,
+                ],
+            ]);
+
+        $res = $this->authService->listarSesionesActivas(self::USUARIO_ID, $tokenPlano);
+
+        $this->assertSame(2, $res['total']);
+        $this->assertTrue($res['sesiones'][0]['es_actual']);
+        $this->assertFalse($res['sesiones'][1]['es_actual']);
+        $this->assertArrayNotHasKey('token_hash', $res['sesiones'][0]);
+    }
+
+    public function testRevocarSesionPuntualRevocaYAudita(): void
+    {
+        $idSesion = '44444444-4444-4444-4444-444444444444';
+        $hashEsperado = hash('sha256', 'token-actual');
+
+        $this->sesionRepo->expects($this->once())
+            ->method('buscarActivaPorIdYUsuario')
+            ->with($idSesion, self::USUARIO_ID, $hashEsperado)
+            ->willReturn([
+                'id' => $idSesion,
+                'id_usuario' => self::USUARIO_ID,
+                'ip_origen' => '190.120.1.25',
+                'es_actual' => false,
+            ]);
+
+        $this->sesionRepo->expects($this->once())
+            ->method('revocarPorIdYUsuario')
+            ->with($idSesion, self::USUARIO_ID)
+            ->willReturn(true);
+
+        $this->auditoriaRepo->expects($this->once())
+            ->method('registrar')
+            ->with(
+                self::TENANT_ID,
+                self::USUARIO_ID,
+                'REVOCAR_SESION',
+                'sesion_token',
+                $idSesion,
+                ['ip_origen' => '190.120.1.25', 'es_actual' => false]
+            );
+
+        $res = $this->authService->revocarSesionPuntual(
+            self::USUARIO_ID,
+            $idSesion,
+            'token-actual',
+            self::TENANT_ID
+        );
+
+        $this->assertSame($idSesion, $res['id']);
+        $this->assertFalse($res['es_actual']);
+    }
+
+    public function testRevocarSesionSuperadminNoRequiereAuditoriaTenant(): void
+    {
+        $idSesion = '55555555-5555-5555-5555-555555555555';
+
+        $this->sesionRepo->method('buscarActivaPorIdYUsuario')->willReturn([
+            'id' => $idSesion,
+            'id_usuario' => self::USUARIO_ID,
+            'ip_origen' => '10.0.0.2',
+            'es_actual' => false,
+        ]);
+        $this->sesionRepo->method('revocarPorIdYUsuario')->willReturn(true);
+        $this->auditoriaRepo->expects($this->never())->method('registrar');
+
+        $res = $this->authService->revocarSesionPuntual(
+            self::USUARIO_ID,
+            $idSesion,
+            'token-super',
+            null
+        );
+
+        $this->assertSame($idSesion, $res['id']);
+    }
+
+    public function testRevocarSesionAjenaOInexistenteLanza404(): void
+    {
+        $idSesion = '66666666-6666-6666-6666-666666666666';
+
+        $this->sesionRepo->method('buscarActivaPorIdYUsuario')->willReturn(null);
+        $this->sesionRepo->expects($this->never())->method('revocarPorIdYUsuario');
+
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(404);
+
+        $this->authService->revocarSesionPuntual(
+            self::USUARIO_ID,
+            $idSesion,
+            'token-actual',
+            self::TENANT_ID
+        );
+    }
+
+    public function testRevocarSesionConUuidInvalidoLanza422(): void
+    {
+        $this->expectException(ExcepcionApi::class);
+        $this->expectExceptionCode(422);
+
+        $this->authService->revocarSesionPuntual(
+            self::USUARIO_ID,
+            'no-es-uuid',
+            'token-actual',
+            self::TENANT_ID
+        );
+    }
 }

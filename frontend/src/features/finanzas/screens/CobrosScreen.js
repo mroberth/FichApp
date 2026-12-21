@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, Receipt, Wallet } from 'lucide-react-native';
 import { DataCard } from '../../../shared/components/DataCard';
 import { FloatingActionButton } from '../../../shared/components/FloatingActionButton';
+import { ListPaginationFooter } from '../../../shared/components/ListPaginationFooter';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
@@ -100,9 +101,13 @@ export function CobrosScreen() {
   const {
     tasaVigente,
     pagos,
+    totalPagos,
     saldosFavor,
     cargandoPagos,
     cargandoSaldos,
+    cargandoMasPagos,
+    tieneMasPagos,
+    cargarMasPagos,
     refrescando,
     recargarTodo,
     registrarPago,
@@ -253,6 +258,20 @@ export function CobrosScreen() {
             data={pagosFiltrados}
             keyExtractor={(item) => String(item.id)}
             contentContainerStyle={styles.listaContenido}
+            onEndReached={() => {
+              if (!cargandoMasPagos && tieneMasPagos) {
+                cargarMasPagos();
+              }
+            }}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={
+              <ListPaginationFooter
+                cargados={pagos.length}
+                total={totalPagos}
+                cargandoMas={cargandoMasPagos}
+                tieneMas={tieneMasPagos}
+              />
+            }
             refreshControl={
               <RefreshControl
                 refreshing={refrescando}

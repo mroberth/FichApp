@@ -89,6 +89,8 @@ class ObligacionService
                 $periodoInicio,
                 $termino
             ),
+            'limite' => $limite,
+            'offset' => $offset,
             'obligaciones' => $obligacionesEnriquecidas
         ];
     }

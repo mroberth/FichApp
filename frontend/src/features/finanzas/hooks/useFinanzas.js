@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  deduplicarPorId,
+  obtenerSiguienteOffset,
+  PAGINACION_LIMITE_DEFAULT,
+  recargarDesdePrimeraPagina,
+} from '../../../shared/utils/paginacion';
 import { finanzasService } from '../services/finanzasService';
 
 export const FINANZAS_KEYS = {
@@ -127,11 +134,26 @@ export function useConfiguracionFinanciera() {
 }
 
 export function useObligaciones(filtros = {}) {
+  const queryClient = useQueryClient();
   const invalidar = useInvalidarFinanzas();
+  const limite = Number(filtros.limite ?? PAGINACION_LIMITE_DEFAULT);
+  const { limite: _omitido, offset: _offsetOmitido, ...filtrosBase } = filtros;
+  const queryKeyLista = useMemo(
+    () => [...FINANZAS_KEYS.obligaciones, { ...filtrosBase, limite }],
+    [filtrosBase.idJugador, filtrosBase.idRepresentante, filtrosBase.estado, filtrosBase.concepto, filtrosBase.periodoInicio, filtrosBase.q, limite]
+  );
 
-  const consulta = useQuery({
-    queryKey: [...FINANZAS_KEYS.obligaciones, filtros],
-    queryFn: () => finanzasService.listarObligaciones(filtros),
+  const consulta = useInfiniteQuery({
+    queryKey: queryKeyLista,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      finanzasService.listarObligaciones({
+        ...filtrosBase,
+        limite,
+        offset: pageParam,
+      }),
+    getNextPageParam: (ultimaPagina, todasLasPaginas) =>
+      obtenerSiguienteOffset(ultimaPagina, todasLasPaginas, 'obligaciones'),
     staleTime: 60 * 1000,
   });
 
@@ -151,14 +173,27 @@ export function useObligaciones(filtros = {}) {
     onSuccess: invalidar,
   });
 
+  const obligaciones = useMemo(
+    () => deduplicarPorId(consulta.data?.pages, 'obligaciones'),
+    [consulta.data?.pages]
+  );
+  const primeraPagina = consulta.data?.pages?.[0];
+
   return {
-    tasaVigente: consulta.data?.tasa_vigente || null,
-    obligaciones: consulta.data?.obligaciones || [],
-    total: consulta.data?.total ?? 0,
+    tasaVigente: primeraPagina?.tasa_vigente || null,
+    obligaciones,
+    total: Number(primeraPagina?.total ?? 0),
     cargando: consulta.isLoading,
-    refrescando: consulta.isRefetching && !consulta.isLoading,
+    refrescando: consulta.isRefetching && !consulta.isLoading && !consulta.isFetchingNextPage,
+    cargandoMas: consulta.isFetchingNextPage,
+    tieneMas: Boolean(consulta.hasNextPage),
+    cargarMas: () => {
+      if (consulta.hasNextPage && !consulta.isFetchingNextPage) {
+        consulta.fetchNextPage();
+      }
+    },
     error: consulta.error,
-    recargar: () => consulta.refetch(),
+    recargar: () => recargarDesdePrimeraPagina(queryClient, queryKeyLista, consulta.refetch),
     crearObligacion: crearMutation.mutateAsync,
     creandoObligacion: crearMutation.isPending,
     generarMensualidadesLote: generarLoteMutation.mutateAsync,
@@ -178,11 +213,26 @@ export function useObligacionDetalle(idObligacion) {
 }
 
 export function useCobranzas(filtrosPagos = {}) {
+  const queryClient = useQueryClient();
   const invalidar = useInvalidarFinanzas();
+  const limite = Number(filtrosPagos.limite ?? PAGINACION_LIMITE_DEFAULT);
+  const { limite: _omitido, offset: _offsetOmitido, ...filtrosBase } = filtrosPagos;
+  const queryKeyPagos = useMemo(
+    () => [...FINANZAS_KEYS.pagos, { ...filtrosBase, limite }],
+    [filtrosBase.idRepresentante, filtrosBase.estado, filtrosBase.metodoPago, filtrosBase.moneda, filtrosBase.fechaDesde, filtrosBase.fechaHasta, limite]
+  );
 
-  const pagosQuery = useQuery({
-    queryKey: [...FINANZAS_KEYS.pagos, filtrosPagos],
-    queryFn: () => finanzasService.listarPagos(filtrosPagos),
+  const pagosQuery = useInfiniteQuery({
+    queryKey: queryKeyPagos,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      finanzasService.listarPagos({
+        ...filtrosBase,
+        limite,
+        offset: pageParam,
+      }),
+    getNextPageParam: (ultimaPagina, todasLasPaginas) =>
+      obtenerSiguienteOffset(ultimaPagina, todasLasPaginas, 'pagos'),
     staleTime: 60 * 1000,
   });
 
@@ -220,20 +270,38 @@ export function useCobranzas(filtrosPagos = {}) {
     onSuccess: invalidar,
   });
 
+  const pagos = useMemo(
+    () => deduplicarPorId(pagosQuery.data?.pages, 'pagos'),
+    [pagosQuery.data?.pages]
+  );
+  const totalPagos = Number(pagosQuery.data?.pages?.[0]?.total ?? 0);
+
   return {
     tasaVigente: tasaQuery.data?.tasa_vigente || null,
-    pagos: pagosQuery.data?.pagos || [],
-    totalPagos: pagosQuery.data?.total ?? 0,
+    pagos,
+    totalPagos,
     saldosFavor: saldosQuery.data?.representantes || [],
     totalSaldoFavorUsd: saldosQuery.data?.total_saldo_favor_usd || '0.00',
     cargandoPagos: pagosQuery.isLoading,
     cargandoSaldos: saldosQuery.isLoading,
+    cargandoMasPagos: pagosQuery.isFetchingNextPage,
+    tieneMasPagos: Boolean(pagosQuery.hasNextPage),
+    cargarMasPagos: () => {
+      if (pagosQuery.hasNextPage && !pagosQuery.isFetchingNextPage) {
+        pagosQuery.fetchNextPage();
+      }
+    },
     refrescando:
-      (pagosQuery.isRefetching && !pagosQuery.isLoading) ||
+      (pagosQuery.isRefetching && !pagosQuery.isLoading && !pagosQuery.isFetchingNextPage) ||
       (saldosQuery.isRefetching && !saldosQuery.isLoading),
     errorPagos: pagosQuery.error,
     errorSaldos: saldosQuery.error,
-    recargarTodo: () => Promise.all([pagosQuery.refetch(), saldosQuery.refetch(), tasaQuery.refetch()]),
+    recargarTodo: () =>
+      Promise.all([
+        recargarDesdePrimeraPagina(queryClient, queryKeyPagos, pagosQuery.refetch),
+        saldosQuery.refetch(),
+        tasaQuery.refetch(),
+      ]),
     registrarPago: registrarPagoMutation.mutateAsync,
     registrandoPago: registrarPagoMutation.isPending,
     revertirPago: revertirPagoMutation.mutateAsync,

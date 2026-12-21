@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  deduplicarPorId,
+  obtenerSiguienteOffset,
+  PAGINACION_LIMITE_DEFAULT,
+  recargarDesdePrimeraPagina,
+} from '../../../shared/utils/paginacion';
 import { useAuth } from '../../auth/context/AuthContext';
 import { atletaService } from '../services/atletaService';
 
@@ -15,9 +21,25 @@ export function useAtletas() {
   const [filtroGenero, setFiltroGenero] = useState('todos');
   const [filtroEstado, setFiltroEstado] = useState('todos');
 
-  const consulta = useQuery({
-    queryKey: ['atletas', idAcademia],
-    queryFn: () => atletaService.listarTodos(),
+  const generoApi = filtroGenero !== 'todos' ? filtroGenero : undefined;
+  const estadoApi = filtroEstado !== 'todos' ? filtroEstado : undefined;
+  const queryKeyAtletas = useMemo(
+    () => ['atletas', idAcademia, generoApi || 'todos', estadoApi || 'todos'],
+    [idAcademia, generoApi, estadoApi]
+  );
+
+  const consulta = useInfiniteQuery({
+    queryKey: queryKeyAtletas,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      atletaService.listar({
+        limite: PAGINACION_LIMITE_DEFAULT,
+        offset: pageParam,
+        genero: generoApi,
+        estado: estadoApi,
+      }),
+    getNextPageParam: (ultimaPagina, todasLasPaginas) =>
+      obtenerSiguienteOffset(ultimaPagina, todasLasPaginas, 'jugadores'),
     enabled: Boolean(usuario?.id_academia && esAdmin),
     staleTime: 60 * 1000,
   });
@@ -59,8 +81,11 @@ export function useAtletas() {
     },
   });
 
-  const atletas = consulta.data?.jugadores || [];
-  const totalAtletas = consulta.data?.total ?? atletas.length;
+  const atletas = useMemo(
+    () => deduplicarPorId(consulta.data?.pages, 'jugadores'),
+    [consulta.data?.pages]
+  );
+  const totalAtletas = Number(consulta.data?.pages?.[0]?.total ?? atletas.length);
 
   const atletasFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
@@ -101,9 +126,16 @@ export function useAtletas() {
     filtroEstado,
     setFiltroEstado,
     cargando: consulta.isLoading,
-    refrescando: consulta.isRefetching && !consulta.isLoading,
+    refrescando: consulta.isRefetching && !consulta.isLoading && !consulta.isFetchingNextPage,
+    cargandoMas: consulta.isFetchingNextPage,
+    tieneMas: Boolean(consulta.hasNextPage),
+    cargarMas: () => {
+      if (consulta.hasNextPage && !consulta.isFetchingNextPage) {
+        consulta.fetchNextPage();
+      }
+    },
     error: consulta.error,
-    recargar: () => consulta.refetch(),
+    recargar: () => recargarDesdePrimeraPagina(queryClient, queryKeyAtletas, consulta.refetch),
     crearAtleta: mutCrear.mutateAsync,
     actualizarAtleta: mutActualizar.mutateAsync,
     cambiarEstadoAtleta: mutEstado.mutateAsync,

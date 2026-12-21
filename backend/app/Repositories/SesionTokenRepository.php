@@ -106,6 +106,78 @@ class SesionTokenRepository
         return $stmt->rowCount();
     }
 
+    public function listarActivasPorUsuario(string $idUsuario, string $tokenHashActual): array
+    {
+        $sql = "SELECT id, id_usuario, ip_origen, user_agent, ultimo_uso_en, expira_en, creado_en,
+                       (token_hash = :token_hash_actual) AS es_actual
+                FROM seguridad.sesion_token
+                WHERE id_usuario = :id_usuario
+                  AND revocado_en IS NULL
+                  AND expira_en > CURRENT_TIMESTAMP
+                ORDER BY es_actual DESC, ultimo_uso_en DESC NULLS LAST, creado_en DESC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id_usuario' => $idUsuario,
+            'token_hash_actual' => $tokenHashActual
+        ]);
+
+        $filas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static function (array $fila): array {
+            $fila['es_actual'] = (bool)($fila['es_actual'] ?? false);
+            return $fila;
+        }, $filas);
+    }
+
+    public function buscarActivaPorIdYUsuario(
+        string $idSesion,
+        string $idUsuario,
+        string $tokenHashActual
+    ): ?array {
+        $sql = "SELECT id, id_usuario, ip_origen, user_agent, ultimo_uso_en, expira_en, creado_en,
+                       (token_hash = :token_hash_actual) AS es_actual
+                FROM seguridad.sesion_token
+                WHERE id = :id
+                  AND id_usuario = :id_usuario
+                  AND revocado_en IS NULL
+                  AND expira_en > CURRENT_TIMESTAMP
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id' => $idSesion,
+            'id_usuario' => $idUsuario,
+            'token_hash_actual' => $tokenHashActual
+        ]);
+
+        $fila = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$fila) {
+            return null;
+        }
+
+        $fila['es_actual'] = (bool)($fila['es_actual'] ?? false);
+        return $fila;
+    }
+
+    public function revocarPorIdYUsuario(string $idSesion, string $idUsuario): bool
+    {
+        $sql = "UPDATE seguridad.sesion_token
+                SET revocado_en = CURRENT_TIMESTAMP
+                WHERE id = :id
+                  AND id_usuario = :id_usuario
+                  AND revocado_en IS NULL
+                  AND expira_en > CURRENT_TIMESTAMP";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'id' => $idSesion,
+            'id_usuario' => $idUsuario
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     public function revocarTodosDeAcademia(string $idAcademia): int
     {
         $sql = "UPDATE seguridad.sesion_token st

@@ -66,6 +66,8 @@ final class CobranzaService
                 $fechaDesde,
                 $fechaHasta
             ),
+            'limite' => $limite,
+            'offset' => $offset,
             'pagos' => $this->pagoRepo->listarPorAcademia(
                 $idAcademia,
                 $idRepresentante,

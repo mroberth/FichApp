@@ -104,3 +104,48 @@ function cambiarClave(array $peticion, ?AuthService $authService = null): void
 
     Respuesta::exito($resultado, 200);
 }
+
+function listarSesiones(array $peticion, ?AuthService $authService = null): void
+{
+    $authService ??= resolverAuthService();
+    $idUsuario = Auth::id();
+
+    if ($idUsuario === null) {
+        throw new ExcepcionApi(
+            'Sesión de usuario inválida.',
+            ErrorCodes::TOKEN_INVALIDO_O_EXPIRADO,
+            401
+        );
+    }
+
+    $resultado = $authService->listarSesionesActivas(
+        $idUsuario,
+        (string)($peticion['token_bearer'] ?? '')
+    );
+
+    Respuesta::exito($resultado, 200);
+}
+
+function revocarSesion(array $peticion, ?AuthService $authService = null): void
+{
+    $authService ??= resolverAuthService();
+    $idUsuario = Auth::id();
+
+    if ($idUsuario === null) {
+        throw new ExcepcionApi(
+            'Sesión de usuario inválida.',
+            ErrorCodes::TOKEN_INVALIDO_O_EXPIRADO,
+            401
+        );
+    }
+
+    $idSesion = (string)($peticion['params']['id'] ?? '');
+    $resultado = $authService->revocarSesionPuntual(
+        $idUsuario,
+        $idSesion,
+        (string)($peticion['token_bearer'] ?? ''),
+        Auth::idAcademia()
+    );
+
+    Respuesta::exito($resultado, 200);
+}

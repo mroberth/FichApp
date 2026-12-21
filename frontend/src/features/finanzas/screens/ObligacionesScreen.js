@@ -6,6 +6,7 @@ import { CalendarPlus } from 'lucide-react-native';
 import { Button } from '../../../shared/components/Button';
 import { DataCard } from '../../../shared/components/DataCard';
 import { FloatingActionButton } from '../../../shared/components/FloatingActionButton';
+import { ListPaginationFooter } from '../../../shared/components/ListPaginationFooter';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
@@ -56,8 +57,12 @@ export function ObligacionesScreen() {
 
   const {
     obligaciones,
+    total,
     cargando,
     refrescando,
+    cargandoMas,
+    tieneMas,
+    cargarMas,
     error,
     recargar,
     crearObligacion,
@@ -164,6 +169,20 @@ export function ObligacionesScreen() {
           data={obligacionesFiltradas}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listaContenido}
+          onEndReached={() => {
+            if (!cargandoMas && tieneMas) {
+              cargarMas();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              cargados={obligaciones.length}
+              total={total}
+              cargandoMas={cargandoMas}
+              tieneMas={tieneMas}
+            />
+          }
           refreshControl={
             <RefreshControl
               refreshing={refrescando}

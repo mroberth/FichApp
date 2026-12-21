@@ -27,4 +27,14 @@ export const authService = {
   async cambiarClave(payload) {
     return httpClient.put('/api/v1/auth/clave', payload, { requiereAuth: true });
   },
+
+  async listarSesiones() {
+    return httpClient.get('/api/v1/auth/sesiones', { requiereAuth: true });
+  },
+
+  async revocarSesion(idSesion) {
+    return httpClient.delete(`/api/v1/auth/sesiones/${encodeURIComponent(String(idSesion))}`, {
+      requiereAuth: true,
+    });
+  },
 };

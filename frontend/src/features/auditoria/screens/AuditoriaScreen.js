@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DataCard } from '../../../shared/components/DataCard';
+import { ListPaginationFooter } from '../../../shared/components/ListPaginationFooter';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
@@ -43,11 +44,14 @@ export function AuditoriaScreen() {
     entidadesDisponibles,
     cargando,
     refrescando,
+    cargandoMas,
+    tieneMas,
+    cargarMas,
     error,
     recargar,
   } = useAuditoria({
     tipoEntidad: entidadFiltro || undefined,
-    limite: 80,
+    limite: 30,
   });
 
   const opcionesEntidad = useMemo(() => {
@@ -129,6 +133,20 @@ export function AuditoriaScreen() {
           data={registrosFiltrados}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listaContenido}
+          onEndReached={() => {
+            if (!cargandoMas && tieneMas) {
+              cargarMas();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              cargados={registros.length}
+              total={total}
+              cargandoMas={cargandoMas}
+              tieneMas={tieneMas}
+            />
+          }
           refreshControl={
             <RefreshControl
               refreshing={refrescando}

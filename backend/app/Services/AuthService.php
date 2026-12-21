@@ -119,6 +119,88 @@ final class AuthService
         $this->sesionRepo->revocarTodosDelUsuario($idUsuario);
     }
 
+    public function listarSesionesActivas(string $idUsuario, string $tokenActualPlano): array
+    {
+        $tokenHashActual = trim($tokenActualPlano) !== ''
+            ? hash('sha256', trim($tokenActualPlano))
+            : '';
+
+        $sesiones = $this->sesionRepo->listarActivasPorUsuario($idUsuario, $tokenHashActual);
+        $limpias = array_map(static function (array $sesion): array {
+            unset($sesion['token_hash']);
+            $sesion['es_actual'] = (bool)($sesion['es_actual'] ?? false);
+            return $sesion;
+        }, $sesiones);
+
+        return [
+            'total' => count($limpias),
+            'sesiones' => $limpias,
+        ];
+    }
+
+    public function revocarSesionPuntual(
+        string $idUsuario,
+        string $idSesion,
+        string $tokenActualPlano,
+        ?string $idAcademia = null
+    ): array {
+        $idLimpio = trim($idSesion);
+        if (
+            $idLimpio === ''
+            || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $idLimpio)
+        ) {
+            throw new ExcepcionApi(
+                'El identificador de la sesión no tiene formato UUID válido.',
+                ErrorCodes::DATOS_INVALIDOS,
+                422
+            );
+        }
+
+        $tokenHashActual = trim($tokenActualPlano) !== ''
+            ? hash('sha256', trim($tokenActualPlano))
+            : '';
+
+        $sesion = $this->sesionRepo->buscarActivaPorIdYUsuario($idLimpio, $idUsuario, $tokenHashActual);
+        if (!$sesion) {
+            throw new ExcepcionApi(
+                'La sesión solicitada no existe o ya fue cerrada.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        $revocada = $this->sesionRepo->revocarPorIdYUsuario($idLimpio, $idUsuario);
+        if (!$revocada) {
+            throw new ExcepcionApi(
+                'La sesión solicitada no existe o ya fue cerrada.',
+                ErrorCodes::RECURSO_NO_ENCONTRADO,
+                404
+            );
+        }
+
+        $esActual = (bool)($sesion['es_actual'] ?? false);
+
+        if ($this->auditoriaRepo !== null && $idAcademia !== null) {
+            $this->auditoriaRepo->registrar(
+                $idAcademia,
+                $idUsuario,
+                'REVOCAR_SESION',
+                'sesion_token',
+                $idLimpio,
+                [
+                    'ip_origen' => $sesion['ip_origen'] ?? null,
+                    'es_actual' => $esActual,
+                ]
+            );
+        }
+
+        return [
+            'mensaje' => 'Sesión cerrada correctamente.',
+            'id' => $idLimpio,
+            'es_actual' => $esActual,
+        ];
+    }
+
     public function actualizarPerfilPropio(string $idUsuario, ActualizarPerfilDTO $dto): array
     {
         $actual = $this->usuarioRepo->buscarPorId($idUsuario);

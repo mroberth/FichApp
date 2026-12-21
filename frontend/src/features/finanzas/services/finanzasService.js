@@ -128,6 +128,7 @@ export const finanzasService = {
     fechaDesde,
     fechaHasta,
     limite = 100,
+    offset = 0,
   } = {}) {
     return httpClient.get(
       `/api/v1/finanzas/pagos${construirQuery({
@@ -138,6 +139,7 @@ export const finanzasService = {
         fecha_desde: fechaDesde,
         fecha_hasta: fechaHasta,
         limite,
+        offset,
       })}`
     );
   },

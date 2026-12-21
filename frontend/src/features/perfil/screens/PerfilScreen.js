@@ -8,6 +8,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  MonitorSmartphone,
   Moon,
   Phone,
   RotateCcw,
@@ -30,6 +31,7 @@ import { useAuth } from '../../auth/context/AuthContext';
 import { authService } from '../../auth/services/authService';
 import { CambiarClaveModal } from '../components/CambiarClaveModal';
 import { EditarPerfilModal } from '../components/EditarPerfilModal';
+import { SesionesActivasModal } from '../components/SesionesActivasModal';
 
 const ETIQUETAS_ROL = {
   administrador: 'Administrador',
@@ -74,6 +76,7 @@ export function PerfilScreen() {
 
   const [modalEditarVisible, setModalEditarVisible] = useState(false);
   const [modalClaveVisible, setModalClaveVisible] = useState(false);
+  const [modalSesionesVisible, setModalSesionesVisible] = useState(false);
   const [guardandoPerfil, setGuardandoPerfil] = useState(false);
   const [guardandoClave, setGuardandoClave] = useState(false);
   const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
@@ -263,7 +266,31 @@ export function PerfilScreen() {
                   Cambiar contraseña
                 </Text>
                 <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
-                  Actualiza tu clave de acceso y gestiona sesiones activas
+                  Actualiza tu clave de acceso y revoca otros dispositivos
+                </Text>
+              </View>
+              <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
+            </Pressable>
+
+            <View style={[styles.divisorInfo, { backgroundColor: colors.borderSubtle }]} />
+
+            <Pressable
+              onPress={() => setModalSesionesVisible(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.filaInteractiva,
+                pressed && { backgroundColor: colors.bgSubtle },
+              ]}
+            >
+              <View style={[styles.iconoCaja, { backgroundColor: colors.brandPrimarySoft }]}>
+                <MonitorSmartphone size={18} strokeWidth={1.75} color={colors.brandInteractive} />
+              </View>
+              <View style={styles.textosInfo}>
+                <Text style={[TYPOGRAPHY.cardTitle, { color: colors.textPrimary }]}>
+                  Sesiones activas
+                </Text>
+                <Text style={[TYPOGRAPHY.caption, { color: colors.textSecondary }]}>
+                  Revisa y cierra dispositivos con acceso a tu cuenta
                 </Text>
               </View>
               <ChevronRight size={18} strokeWidth={1.75} color={colors.textMuted} />
@@ -397,6 +424,12 @@ export function PerfilScreen() {
         guardando={guardandoClave}
         onGuardar={manejarCambiarClave}
         onCerrar={() => setModalClaveVisible(false)}
+      />
+
+      <SesionesActivasModal
+        visible={modalSesionesVisible}
+        onNotificar={mostrarToast}
+        onCerrar={() => setModalSesionesVisible(false)}
       />
 
       <ConfirmBottomSheet

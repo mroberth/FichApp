@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { DataCard } from '../../../shared/components/DataCard';
+import { ListPaginationFooter } from '../../../shared/components/ListPaginationFooter';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
@@ -41,11 +42,14 @@ export function AuditoriaGlobalScreen() {
     academias,
     cargando,
     refrescando,
+    cargandoMas,
+    tieneMas,
+    cargarMas,
     error,
     recargar,
   } = useAuditoriaGlobal({
     idAcademia: academiaFiltro || undefined,
-    limite: 80,
+    limite: 30,
   });
 
   const opcionesAcademia = useMemo(() => {
@@ -132,6 +136,20 @@ export function AuditoriaGlobalScreen() {
           data={registrosFiltrados}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listaContenido}
+          onEndReached={() => {
+            if (!cargandoMas && tieneMas) {
+              cargarMas();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              cargados={registros.length}
+              total={total}
+              cargandoMas={cargandoMas}
+              tieneMas={tieneMas}
+            />
+          }
           refreshControl={
             <RefreshControl
               refreshing={refrescando}

@@ -143,7 +143,7 @@ backend/
 │   │   ├── CambiarEstadoAcademiaDTO.php       # Validación de estado de academia (activo/suspendido/inactivo)
 │   │   └── RestablecerClaveAdminDTO.php       # Validación de reset de clave de administrador desde Backoffice
 │   ├── Controllers/
-│   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil, actualizarPerfil, cambiarClave
+│   │   ├── auth_controller.php                # Funciones despachadoras: login, logout, perfil, actualizarPerfil, cambiarClave, listarSesiones, revocarSesion
 │   │   ├── usuario_controller.php             # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado, restablecerClave
 │   │   ├── temporada_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, activar
 │   │   ├── categoria_controller.php           # Funciones despachadoras: listar, obtener, crear, actualizar, cambiarEstado
@@ -210,7 +210,7 @@ backend/
 │   │   ├── NotificacionRepository.php         # Consultas ligeras aisladas para entrenador (sesiones recientes y estado médico)
 │   │   └── AcademiaRepository.php             # Operaciones globales sobre seguridad.academia y métricas SaaS
 │   └── routes/
-│       ├── auth.php                           # Endpoints de autenticación (/api/v1/auth/...)
+│       ├── auth.php                           # Endpoints de autenticación y sesiones activas (/api/v1/auth/...)
 │       ├── usuarios.php                       # Endpoints de personal (/api/v1/usuarios/...)
 │       ├── temporadas.php                     # Endpoints de temporadas (/api/v1/temporadas/...)
 │       ├── categorias.php                     # Endpoints de categorías (/api/v1/categorias/...)
@@ -284,7 +284,8 @@ frontend/
     │   │   ├── sessionStorage.js              # Persistencia segura con expo-secure-store
     │   │   └── tourStorage.js                 # Persistencia por usuario de guías rápidas ya vistas
     │   ├── utils/
-    │   │   └── dateFormatter.js               # Formateador global VE (DD-MM-YYYY · HH:MM) compatible con timestamptz PostgreSQL y Hermes
+    │   │   ├── dateFormatter.js               # Formateador global VE (DD-MM-YYYY · HH:MM) compatible con timestamptz PostgreSQL y Hermes
+    │   │   └── paginacion.js                  # Utilidades de paginación incremental (deduplicarPorId, offset y reinicio a página 1)
     │   └── components/
     │       ├── BrandLogo.js                   # Logo oficial FichApp (directo / oscuro / emblema)
     │       ├── Input.js                       # Input ergonómico con contador, regla y validación reactiva
@@ -300,6 +301,7 @@ frontend/
     │       ├── SearchFilterBar.js             # Banda fija de búsqueda y filtros
     │       ├── DataCard.js                    # Tarjeta estándar de 3 zonas y máx. 2 acciones
     │       ├── FloatingActionButton.js        # Botón flotante único (+) en #26D3B4
+    │       ├── ListPaginationFooter.js        # Pie discreto de paginación incremental (ActivityIndicator + "Mostrando X de Y")
     │       ├── FormModal.js                   # Bottom Sheet estándar de creación y edición (animationType="fade")
     │       ├── DatePicker.js                  # Calendario modal reutilizable (días, mes/año, rangos)
     │       ├── TimePicker.js                  # Selector de hora modal reutilizable (atajos 24h/12h + minutos)
@@ -426,9 +428,11 @@ frontend/
         │   └── screens/ReportesFinanzasScreen.js  # Contenedor de Reportes con ScreenHeader, tabs y exportación PDF dinámica
         ├── perfil/
         │   ├── validators/perfilValidator.js      # Validación de datos personales, prefijos VE y contraseña segura
+        │   ├── tour/sesionesTour.js               # Guía rápida contextual de Sesiones activas (?)
         │   ├── components/EditarPerfilModal.js    # FormModal de edición de nombre, apellido, correo y teléfono VE
         │   ├── components/CambiarClaveModal.js    # FormModal de cambio de contraseña con cierre de otras sesiones
-        │   └── screens/PerfilScreen.js            # DetailScreen DMR Stack (identidad, cuenta, seguridad, tema Claro/Oscuro y logout)
+        │   ├── components/SesionesActivasModal.js # Bottom Sheet de dispositivos activos y revocación remota puntual
+        │   └── screens/PerfilScreen.js            # DetailScreen DMR Stack (identidad, cuenta, seguridad, sesiones, tema y logout)
         ├── notificaciones/
         │   ├── storage/notificacionesStorage.js   # Persistencia local por usuario de IDs leídos (SecureStore / localStorage, máx. 150)
         │   ├── services/notificacionesService.js  # Cliente REST /api/v1/notificaciones y /api/v1/backoffice/notificaciones

@@ -1,0 +1,57 @@
+{
+  "info": {
+    "name": "FichApp — Sesiones Activas",
+    "description": "Listado y cierre puntual de sesiones activas en seguridad.sesion_token para cualquier rol autenticado.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "id_sesion", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Listar sesiones activas",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Sin token_hash expuesto', () => {",
+              "  json.datos.sesiones.forEach(s => pm.expect(s).to.not.have.property('token_hash'));",
+              "});",
+              "const remota = json.datos.sesiones.find(s => !s.es_actual);",
+              "if (remota) pm.collectionVariables.set('id_sesion', remota.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/auth/sesiones"
+      }
+    },
+    {
+      "name": "2. Cerrar sesión remota puntual",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Exito true', () => pm.expect(pm.response.json().exito).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/v1/auth/sesiones/{{id_sesion}}"
+      }
+    }
+  ]
+}

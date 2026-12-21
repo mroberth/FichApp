@@ -30,4 +30,14 @@ Router::grupo('/api/v1/auth', [], function () {
         load_controller('auth_controller.php');
         \App\Controllers\cambiarClave($peticion);
     }, [AuthMiddleware::class]);
+
+    Router::get('/sesiones', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\listarSesiones($peticion);
+    }, [AuthMiddleware::class]);
+
+    Router::delete('/sesiones/{id}', function (array $peticion) {
+        load_controller('auth_controller.php');
+        \App\Controllers\revocarSesion($peticion);
+    }, [AuthMiddleware::class]);
 });

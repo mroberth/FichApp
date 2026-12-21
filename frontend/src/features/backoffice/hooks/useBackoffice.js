@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  deduplicarPorId,
+  obtenerSiguienteOffset,
+  PAGINACION_LIMITE_DEFAULT,
+  recargarDesdePrimeraPagina,
+} from '../../../shared/utils/paginacion';
 import { backofficeService } from '../services/backofficeService';
 
 export const BACKOFFICE_KEYS = {
@@ -140,16 +147,32 @@ export function useAcademiaDetalleBackoffice(idAcademia) {
 }
 
 export function useAuditoriaGlobal(filtros = {}) {
-  const listaQuery = useQuery({
-    queryKey: BACKOFFICE_KEYS.auditoria(filtros),
-    queryFn: () => backofficeService.listarAuditoriaGlobal(filtros),
+  const queryClient = useQueryClient();
+  const limite = Number(filtros.limite ?? PAGINACION_LIMITE_DEFAULT);
+  const { limite: _omitido, offset: _offsetOmitido, ...filtrosBase } = filtros;
+  const queryKeyLista = useMemo(
+    () => BACKOFFICE_KEYS.auditoria({ ...filtrosBase, limite }),
+    [filtrosBase.idAcademia, filtrosBase.accion, filtrosBase.tipoEntidad, filtrosBase.idUsuario, filtrosBase.fechaDesde, filtrosBase.fechaHasta, filtrosBase.q, limite]
+  );
+
+  const listaQuery = useInfiniteQuery({
+    queryKey: queryKeyLista,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      backofficeService.listarAuditoriaGlobal({
+        ...filtrosBase,
+        limite,
+        offset: pageParam,
+      }),
+    getNextPageParam: (ultimaPagina, todasLasPaginas) =>
+      obtenerSiguienteOffset(ultimaPagina, todasLasPaginas, 'registros'),
     staleTime: 30 * 1000,
   });
 
   const filtrosQuery = useQuery({
-    queryKey: BACKOFFICE_KEYS.auditoriaFiltros(filtros.idAcademia),
+    queryKey: BACKOFFICE_KEYS.auditoriaFiltros(filtrosBase.idAcademia),
     queryFn: () =>
-      backofficeService.obtenerFiltrosAuditoriaGlobal({ idAcademia: filtros.idAcademia }),
+      backofficeService.obtenerFiltrosAuditoriaGlobal({ idAcademia: filtrosBase.idAcademia }),
     staleTime: 60 * 1000,
   });
 
@@ -159,14 +182,31 @@ export function useAuditoriaGlobal(filtros = {}) {
     staleTime: 60 * 1000,
   });
 
+  const registros = useMemo(
+    () => deduplicarPorId(listaQuery.data?.pages, 'registros'),
+    [listaQuery.data?.pages]
+  );
+  const total = Number(listaQuery.data?.pages?.[0]?.total ?? 0);
+
   return {
-    registros: listaQuery.data?.registros || [],
-    total: listaQuery.data?.total ?? 0,
+    registros,
+    total,
     entidadesDisponibles: filtrosQuery.data?.tipos_entidad || [],
     academias: academiasQuery.data || [],
     cargando: listaQuery.isLoading,
-    refrescando: listaQuery.isRefetching && !listaQuery.isLoading,
+    refrescando: listaQuery.isRefetching && !listaQuery.isLoading && !listaQuery.isFetchingNextPage,
+    cargandoMas: listaQuery.isFetchingNextPage,
+    tieneMas: Boolean(listaQuery.hasNextPage),
+    cargarMas: () => {
+      if (listaQuery.hasNextPage && !listaQuery.isFetchingNextPage) {
+        listaQuery.fetchNextPage();
+      }
+    },
     error: listaQuery.error,
-    recargar: () => Promise.all([listaQuery.refetch(), filtrosQuery.refetch()]),
+    recargar: () =>
+      Promise.all([
+        recargarDesdePrimeraPagina(queryClient, queryKeyLista, listaQuery.refetch),
+        filtrosQuery.refetch(),
+      ]),
   };
 }

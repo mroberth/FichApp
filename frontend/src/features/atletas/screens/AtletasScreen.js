@@ -5,6 +5,7 @@ import { CreditCard, Edit3, HeartPulse, Users } from 'lucide-react-native';
 import { ConfirmBottomSheet } from '../../../shared/components/ConfirmBottomSheet';
 import { DataCard } from '../../../shared/components/DataCard';
 import { FloatingActionButton } from '../../../shared/components/FloatingActionButton';
+import { ListPaginationFooter } from '../../../shared/components/ListPaginationFooter';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchFilterBar } from '../../../shared/components/SearchFilterBar';
 import { Select } from '../../../shared/components/Select';
@@ -51,6 +52,9 @@ export function AtletasScreen() {
     setFiltroEstado,
     cargando,
     refrescando,
+    cargandoMas,
+    tieneMas,
+    cargarMas,
     error,
     recargar,
     crearAtleta,
@@ -271,6 +275,20 @@ export function AtletasScreen() {
             atletasFiltrados.length === 0 && styles.listaVacia,
           ]}
           ItemSeparatorComponent={() => <View style={styles.separador} />}
+          onEndReached={() => {
+            if (!cargandoMas && tieneMas) {
+              cargarMas();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            <ListPaginationFooter
+              cargados={atletas.length}
+              total={totalAtletas}
+              cargandoMas={cargandoMas}
+              tieneMas={tieneMas}
+            />
+          }
           refreshControl={
             <RefreshControl
               refreshing={refrescando}

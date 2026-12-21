@@ -67,6 +67,7 @@ const ETIQUETAS_ACCION = {
   CAMBIAR_ESTADO_USUARIO: 'Estado de personal cambiado',
   ACTUALIZAR_PERFIL_PROPIO: 'Perfil personal actualizado',
   CAMBIAR_CLAVE_PROPIA: 'Contraseña actualizada',
+  REVOCAR_SESION: 'Sesión remota cerrada',
   CREAR_TEMPORADA: 'Temporada creada',
   ACTUALIZAR_TEMPORADA: 'Temporada actualizada',
   ACTIVAR_TEMPORADA: 'Temporada activada',
@@ -165,6 +166,8 @@ const ETIQUETAS_CAMPO = {
   zona_horaria: 'Zona horaria',
   con_admin_inicial: 'Con administrador inicial',
   sesiones_revocadas: 'Sesiones cerradas',
+  ip_origen: 'Dirección IP',
+  es_actual: 'Dispositivo actual',
   nombre_usuario: 'Usuario',
   rol: 'Rol',
   academia: 'Academia',
@@ -258,7 +261,8 @@ export function obtenerVarianteBadgeAccion(accion) {
     upper.includes('ELIMINAR') ||
     upper.includes('RETIRAR') ||
     upper.includes('DESACTIVAR') ||
-    upper.includes('FINALIZAR')
+    upper.includes('FINALIZAR') ||
+    upper.includes('REVOCAR')
   ) {
     return { variante: 'peligro', etiqueta: 'Reversión' };
   }
